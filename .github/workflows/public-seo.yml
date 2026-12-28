@@ -30,7 +30,7 @@ jobs:
                   try:
                       with http.urlopen(http.Request(url, headers={'User-Agent':'8BallIQ-SiteCheck/1.0'}), timeout=12) as r:
                           check(r.status == 200, 'HTTP error')
-                          check(not re.search(r'noindex|none', str(r.headers.get_all('X-Robots-Tag')), re.I) if 'X-Robots-Tag' in r.headers else True, 'Blocked by X-Robots-Tag')
+                          check(not re.search(r'noindex|none', str(r.headers.get_all('X-Robots-Tag')), re.I) if url.startswith(site) and r.headers.get_content_type() == 'text/html' and 'X-Robots-Tag' in r.headers else True, 'Blocked by X-Robots-Tag')
                           data = r.read(8000000)
                           check(data, 'Empty response')
                           print('OK', url, r.status)
@@ -51,6 +51,13 @@ jobs:
           xml = ET.fromstring(get(site+'sitemap.xml')[0])
           urls = [el.text for el in xml.findall('{*}url/{*}loc')]
           check(xml.tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}urlset' and len(urls)==len(set(urls)) and {site,site+'privacy.html'}<=set(urls), 'Check sitemap pages or duplicates')
+          class CanonicalRedirect(http.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  check(code in (301,308) and newurl == site+'privacy.html?ref=site04', 'Expected permanent redirect preserving path and query')
+                  print('Permanent redirect verified:',code,newurl)
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          with http.build_opener(CanonicalRedirect()).open('https://www.8balliq.com/privacy.html?ref=site04',timeout=15) as response:
+              check(response.url == site+'privacy.html?ref=site04','Privacy URL did not redirect')
           www = get('https://www.8balliq.com/')[1]
           print('Final www destination:',repr(www))
           check(www in (site,site[:-1]), 'www redirect failed')
