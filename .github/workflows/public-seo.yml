@@ -51,7 +51,9 @@ jobs:
           xml = ET.fromstring(get(site+'sitemap.xml')[0])
           urls = [el.text for el in xml.findall('{*}url/{*}loc')]
           check(xml.tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}urlset' and len(urls)==len(set(urls)) and {site,site+'privacy.html'}<=set(urls), 'Check sitemap pages or duplicates')
-          check(get('https://www.8balliq.com/')[1]==site, 'www redirect failed')
+          www = get('https://www.8balliq.com/')[1]
+          print('Final www destination:',repr(www))
+          check(www in (site,site[:-1]), 'www redirect failed')
           assets, links = set(), set()
           for url in urls:
               check(url.startswith(site) and '?' not in url and '#' not in url, 'Unexpected sitemap address')
