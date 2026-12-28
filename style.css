@@ -1,0 +1,35 @@
+@font-face{font-family:DM;src:url(400.ttf);font-display:swap}
+@font-face{font-family:DM;src:url(700.ttf);font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#010b1d;color:white;font-family:DM,Arial,sans-serif;--aqua:#14edfa}
+main{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;position:relative;isolation:isolate;padding:4svh 6vw}
+.table{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#010b1dfc, #010b1dd9 30%, transparent 63%),url(table.jpg) 72% 55%/cover no-repeat}
+img{width:min(22vw,29svh);height:auto;margin-bottom:4svh}
+h1,p{margin:0}
+h1{font-size:min(6.9vw,10.6svh);line-height:.98;letter-spacing:-.055em;-webkit-text-stroke:.018em}
+span,a:hover,a:focus-visible{color:var(--aqua)}
+p{font-size:clamp(16px,min(2.32vw,3.5svh),42px);margin:2.6svh 0 4svh;line-height:1.32}
+strong,nav{text-transform:uppercase;font-weight:700}
+strong{display:flex;align-items:center;letter-spacing:.32em;font-size:clamp(16px,min(2.25vw,3.4svh),38px)}
+strong:before{content:"";width:.68em;height:.68em;border-radius:50%;background:var(--aqua);box-shadow:0 0 .6em var(--aqua);margin-right:.9em}
+nav{margin-top:3svh;letter-spacing:.06em;font-size:clamp(13px,min(1.55vw,2.4svh),25px)}
+.icons{display:flex;gap:1.2em;margin-top:.45em;margin-left:-.38em}
+a{color:white;display:grid;place-items:center;min-width:48px;min-height:48px;width:2.7em;height:2.7em;transition:color .2s}
+a:focus-visible{outline:2px solid;border-radius:5px}
+svg{width:clamp(30px,1.9em,48px)}
+@media(prefers-reduced-motion:no-preference){
+  strong:before{animation:pulse 1.6s ease-in-out infinite alternate}
+  main{animation:appear .5s ease-out}
+  @keyframes pulse{to{opacity:.7;box-shadow:0 0 .2em var(--aqua)}}
+  @keyframes appear{from{opacity:0}}
+}
+@media(max-aspect-ratio:5/4){
+  main{align-items:center;text-align:center;padding:3svh 0 max(1svh,env(safe-area-inset-bottom))}
+  img{width:min(49vw,21svh);margin-bottom:3svh}
+  h1{font-size:min(12.5vw,6.6svh)}
+  p{font-size:min(4.45vw,2.5svh);margin:2svh 0}
+  strong{font-size:min(5vw,2.7svh)}
+  .table{position:relative;width:100%;flex:1 0 min(70vw,31svh);background:linear-gradient(#010b1d,transparent 31%,transparent 78%,#010b1d),url(table.jpg) 100% 60%/max(100%, 65svh) auto no-repeat}
+  nav{font-size:min(4vw,2svh);margin:0}
+  .icons{justify-content:center;margin:.2em 0 0}
+}
