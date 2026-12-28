@@ -1,0 +1,84 @@
+name: Public website SEO
+on:
+  schedule:
+    - cron: '17 22 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-seo.yml']
+permissions: {}
+concurrency: public-site-seo
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public crawlability, metadata, sitemap and links
+        shell: python
+        run: |
+          import json, time, re, urllib.request as http
+          from urllib.parse import urljoin, urlsplit
+          from urllib.robotparser import RobotFileParser
+          from xml.etree import ElementTree as ET
+          from html.parser import HTMLParser
+          site = 'https://8balliq.com/'
+          def check(ok, reason):
+              if not ok:
+                  raise ValueError(reason)
+          def get(url):
+              for attempt in range(3):
+                  try:
+                      with http.urlopen(http.Request(url, headers={'User-Agent':'8BallIQ-SiteCheck/1.0'}), timeout=12) as r:
+                          check(r.status == 200, 'HTTP error')
+                          check(not re.search(r'noindex|none', str(r.headers.get_all('X-Robots-Tag')), re.I) if 'X-Robots-Tag' in r.headers else True, 'Blocked by X-Robots-Tag')
+                          data = r.read(8000000)
+                          check(data, 'Empty response')
+                          print('OK', url, r.status)
+                          return data, r.url, r.headers.get_content_type()
+                  except Exception:
+                      if attempt == 2: raise
+                      time.sleep(4)
+          class Page(HTMLParser):
+              def __init__(self, html):
+                  super().__init__()
+                  self.tags = []
+                  self.feed(html)
+              def handle_starttag(self, tag, attrs):
+                  self.tags.append((tag, dict(attrs)))
+          robots = RobotFileParser()
+          robots.parse(get(site+'robots.txt')[0].decode().splitlines())
+          check(site+'sitemap.xml' in (robots.site_maps() or []), 'Missing sitemap directive')
+          xml = ET.fromstring(get(site+'sitemap.xml')[0])
+          urls = [el.text for el in xml.findall('{*}url/{*}loc')]
+          check(xml.tag == '{http://www.sitemaps.org/schemas/sitemap/0.9}urlset' and len(urls)==len(set(urls)) and {site,site+'privacy.html'}<=set(urls), 'Check sitemap pages or duplicates')
+          check(get('https://www.8balliq.com/')[1]==site, 'www redirect failed')
+          assets, links = set(), set()
+          for url in urls:
+              check(url.startswith(site) and '?' not in url and '#' not in url, 'Unexpected sitemap address')
+              check(all(robots.can_fetch(bot,url) for bot in ['Googlebot','bingbot','*']), 'Crawl blocked: '+url)
+              raw, final, mime = get(url)
+              check(final==url and mime=='text/html', 'Sitemap URL redirects or is not HTML')
+              html = raw.decode()
+              tags = Page(html).tags
+              meta = {a.get('property',a.get('name','')).lower():a.get('content','') for t,a in tags if t=='meta'}
+              check([a.get('href') for t,a in tags if t=='link' and a.get('rel')=='canonical']==[url], 'Canonical mismatch')
+              check(re.search(r'<title>[^<]*8-Ball IQ[^<]*</title>',html) and meta.get('description') and sum(t=='h1' for t,a in tags)==1, 'Missing title, description or heading')
+              for bot in ('robots','googlebot','bingbot'):
+                  check(not re.search('noindex|none|nofollow',meta.get(bot,''),re.I), 'Restrictive robots tag')
+              for t,a in tags:
+                  if t=='a' and 'href' in a: links.add(urljoin(url,a['href']))
+                  if t in ['img','script','link'] and a.get('rel')!='canonical':
+                      path=a.get('src') or a.get('href')
+                      if path and urljoin(url,path).startswith(site): assets.add(urljoin(url,path))
+              if url==site:
+                  check(all(meta.get(k) for k in ('og:title','og:description','og:image','twitter:card','google-site-verification','msvalidate.01')) and meta.get('og:url')==site, 'Missing sharing or verification tags')
+                  check(meta['og:image']==site+'8balliq-share.jpg' and meta.get('twitter:image')==meta['og:image'], 'Preview image mismatch')
+                  check(get(meta['og:image'])[2]=='image/jpeg','Broken preview')
+                  graph=json.loads(html.split('<script type="application/ld+json">')[1].split('</script>')[0])
+                  check({'Organization','WebSite'}<={x['@type'] for x in graph['@graph']},'Missing structured data')
+          for url in sorted(assets | {x for x in links if x.startswith(site) and x not in urls}): get(url)
+          signup='https://link.8balliq.com/join-launch-list'
+          check({site+'privacy.html',signup,'https://www.instagram.com/8balliq/','https://www.facebook.com/8balliq/'}<=links,'Missing public navigation link')
+          form=urlsplit(get(signup)[1])
+          check(form.hostname=='docs.google.com' and form.path.endswith('/1FAIpQLSfEsl7qgG3Ga5uhGbAB0s_3rsBYE_VPcEDznGHSssgnWVx0lg/viewform'),'Wrong waitlist form')
+          print('Public SEO checks passed')
