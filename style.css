@@ -36,7 +36,7 @@ svg{width:clamp(30px,1.9em,48px)}
 
 nav{display:flex;align-items:center;flex-wrap:wrap;gap:clamp(12px,2vw,30px)}
 .icons{margin:0;gap:clamp(4px,1vw,18px)}
-.waitlist{display:inline-flex;justify-content:center;align-items:center;gap:.6em;width:auto;height:auto;padding:.78em 1.25em;background:var(--aqua);color:#010b1d;border-radius:10px;text-transform:none;letter-spacing:0;font-size:clamp(16px,1.5vw,23px)}
+.waitlist{text-decoration:none;display:inline-flex;justify-content:center;align-items:center;gap:.6em;width:auto;height:auto;padding:.78em 1.25em;background:var(--aqua);color:#010b1d;border-radius:10px;text-transform:none;letter-spacing:0;font-size:clamp(16px,1.5vw,23px)}
 .waitlist span{color:inherit;font-family:Arial,sans-serif}
 .waitlist:hover,.waitlist:focus-visible{background:#fff;color:#010b1d;outline-color:var(--aqua);outline-offset:4px}
 @media(max-aspect-ratio:5/4){
