@@ -50,7 +50,9 @@
   </script>
   <meta name="theme-color" content="#010b1d">
   <link rel="icon" href="logo.png">
-  <link rel="stylesheet" href="style.css?v=waitlist2">
+  <link rel="stylesheet" href="style.css?v=site03">
+  <meta name="referrer" content="strict-origin">
+  <script defer src="/consent.js"></script>
 </head>
 <body>
   <main>
@@ -71,5 +73,22 @@
       </div>
     </nav>
   </main>
+  <footer>
+    <section id="choices" aria-label="Analytics cookies" hidden>
+      <div><b>Analytics cookies</b>
+        <p>Can we use Google Analytics to measure visits and clicks? The site works either way. <a href="/privacy.html">Privacy policy</a></p>
+      </div>
+      <div class="actions">
+        <button id="decline" type="button">Decline</button>
+        <button id="accept" type="button">Accept</button>
+      </div>
+    </section>
+    <div id="preferences">
+      <a href="/privacy.html">Privacy policy</a>
+      <button type="button" id="settings" aria-controls="choices" aria-expanded="false" hidden>Cookie settings</button>
+      <noscript>Analytics is off.</noscript>
+    </div>
+    <div role="status" id="feedback"></div>
+  </footer>
 </body>
 </html>

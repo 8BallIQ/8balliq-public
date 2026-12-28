@@ -1,0 +1,102 @@
+(() => {
+  'use strict';
+  const id = 'G-LPXYW2DRGM';
+  const key = '8biq.analytics.v1';
+  const lifetime = 180 * 86400000;
+  const byId = name => document.getElementById(name);
+  const choices = byId('choices'), preferences = byId('preferences'), settings = byId('settings');
+  const publicHost = location.origin === 'https://8balliq.com' && ['/', '/index.html'].includes(location.pathname);
+  let active = false, expiryTimer, available = true;
+  function read() {
+    try {
+      const item = JSON.parse(localStorage.getItem(key));
+      if (item && ['yes', 'no'].includes(item.value) && item.until > Date.now()) return item;
+    } catch { available = false; }
+    return null;
+  }
+  function clearAnalytics() {
+    if (!publicHost) return;
+    for (const cookie of document.cookie.split(';')) {
+      const name = cookie.trim().split('=')[0];
+      if (!/^_ga(?:_LPXYW2DRGM)?$/.test(name)) continue;
+      for (const scope of ['', '; Domain=8balliq.com']) {
+        document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax' + scope;
+      }
+    }
+  }
+  function gtag() { window.dataLayer.push(arguments); }
+  function enable() {
+    if (active || !publicHost) return;
+    active = true;
+    window['ga-disable-' + id] = false;
+    window.dataLayer = window.dataLayer || [];
+    gtag('consent', 'default', {analytics_storage:'granted', ad_storage:'denied',
+      ad_user_data:'denied', ad_personalization:'denied'});
+    let source = '';
+    try { source = new URL(document.referrer).origin + '/'; } catch {}
+    gtag('set', {page_location:'https://8balliq.com/', page_referrer:source,
+      allow_google_signals:false, allow_ad_personalization_signals:false, cookie_update:false});
+    window.dataLayer.push({'gtm.start':Date.now(), event:'gtm.js'});
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KH6GF2SL';
+    document.head.appendChild(script);
+  }
+  function show(open) {
+    choices.hidden = !open;
+    preferences.hidden = open;
+    settings.setAttribute('aria-expanded', String(open));
+    byId('accept').textContent = active ? 'Keep enabled' : 'Accept';
+    byId('decline').textContent = active ? 'Turn off' : 'Decline';
+  }
+  function sync() {
+    const saved = read();
+    clearTimeout(expiryTimer);
+    if (saved) expiryTimer = setTimeout(sync, Math.min(2147483647, saved.until - Date.now() + 10));
+    if (saved?.value === 'yes') enable();
+    else {
+      window['ga-disable-' + id] = true;
+      clearAnalytics();
+      if (active) { active = false; location.reload(); return; }
+    }
+    show(!saved);
+  }
+  function decide(value) {
+    try {
+      localStorage.setItem(key, JSON.stringify({value, until:Date.now()+lifetime}));
+      available = true;
+    } catch {
+      available = false;
+      if (active) {
+        window['ga-disable-' + id] = true;
+        active = false;
+        clearAnalytics();
+        location.reload();
+        return;
+      }
+    }
+    if (available) sync();
+    else show(false);
+    if (!available) byId('feedback').textContent = 'Storage unavailable. Analytics is off for this visit.';
+    settings.focus({preventScroll:true});
+  }
+  settings.hidden = false;
+  settings.onclick = () => { show(true); byId('decline').focus(); };
+  byId('accept').onclick = () => decide('yes');
+  byId('decline').onclick = () => decide('no');
+  const links = new Map([
+    ['https://link.8balliq.com/join-launch-list', ['waitlist_click', {}]],
+    ['https://www.instagram.com/8balliq/', ['social_click', {platform:'instagram'}]],
+    ['https://www.facebook.com/8balliq/', ['social_click', {platform:'facebook'}]]
+  ]);
+  document.querySelectorAll('nav a').forEach(link => {
+    link.addEventListener('click', () => {
+      if (!active || read()?.value !== 'yes') return;
+      const action = links.get(link.href);
+      if (action) gtag('event', action[0], {...action[1],send_to:id});
+    });
+  });
+  window.addEventListener('storage', e => { if (e.key === key || e.key === null) sync(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
+  sync();
+})();

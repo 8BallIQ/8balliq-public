@@ -43,3 +43,46 @@ nav{display:flex;align-items:center;flex-wrap:wrap;gap:clamp(12px,2vw,30px)}
   nav{justify-content:center;margin:1svh 0 1.5svh;max-width:100%}
   .waitlist{padding:.75em 1em}
 }
+
+[hidden]{display:none!important}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
+main{min-height:0;flex:1 0 auto;padding-block:3svh}
+footer{flex:none;background:#041328;border-top:1px solid #173049;color:#c6d6e8}
+footer,footer p{font-size:14px;line-height:1.45}
+footer a,article a{display:inline;width:auto;height:auto;min-width:0;min-height:0;color:var(--aqua);text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;min-height:44px}
+button:focus-visible,footer a:focus-visible,article a:focus-visible{outline:2px solid white;outline-offset:3px}
+#preferences,#choices,.actions{display:flex;align-items:center;gap:18px}
+#preferences{justify-content:center;font-size:13px}
+#preferences a,#settings{display:inline-flex;align-items:center;min-height:44px;color:#c6d6e8;padding:0;text-decoration:underline;text-underline-offset:3px}
+#choices{padding:14px 6vw;justify-content:space-between}
+#choices b{color:white;font-size:16px}
+#choices p{margin:2px 0 0}
+.actions{gap:10px}
+.actions button{background:#0a2640;color:#fff;border:1px solid #5089a4;border-radius:8px;min-width:108px;font-weight:700;padding:8px 14px}
+.actions button:hover,#settings:hover,#preferences a:hover{color:var(--aqua)}
+#feedback:not(:empty){padding:8px;text-align:center}
+@media(min-aspect-ratio:5/4) and (max-height:850px){
+  main img{width:min(19vw,24svh);margin-bottom:3svh}
+  main h1{font-size:min(6.7vw,9.6svh)}
+  main p{margin:2svh 0 2.7svh;font-size:clamp(16px,3.2svh,26px)}
+  main nav{margin-top:2.4svh}
+}
+@media(max-width:760px){
+  #choices{flex-direction:column;align-items:stretch;padding:12px 6vw max(12px,env(safe-area-inset-bottom));gap:10px}
+  .actions button{flex:1}
+  #choices p{font-size:13px}
+}
+@media(max-aspect-ratio:5/4){
+  main{padding:2svh 0 0}
+  main img{width:min(42vw,17svh);margin-bottom:2svh}
+  main h1{font-size:min(12vw,6svh)}
+  main p{margin:1.5svh 0}
+  main .table{flex-basis:min(60vw,26svh);background-size:cover,max(100%,54svh) auto}
+  main nav{margin:.4svh 0 1.5svh}
+}
+article{max-width:720px;margin:auto;padding:42px 24px 70px;line-height:1.6;color:#d7e2ee}
+article h1{font-size:clamp(36px,6vw,58px);color:white;margin:36px 0 12px}
+article h2{font-size:21px;color:white;line-height:1.2;margin-top:32px}
+article p,article li{font-size:17px;line-height:1.6;margin:12px 0}
+article small{color:#a0b7d2}
