@@ -329,3 +329,21 @@ html:has(dialog[open]){overflow:hidden}
   .actions{flex-wrap:wrap}
   .hero .actions{font-size:clamp(12px,3.36vw,15px)}
 }
+
+/* Product pages */
+#sections a[aria-current]{color:var(--acc)}
+#sections{gap:2cqw}
+.c0 :is(.pricing,.demo) h1{font-size:clamp(32px,4.6cqw,84px);margin:.35em 0;line-height:1.06}
+.pricing h1,.next{text-align:center}
+.c0 #content .intro{max-width:60ch;width:100%;text-align:center;margin:0 auto 2em;line-height:1.55;font-size:clamp(16px,1.4cqw,24px)}
+#pricing .intro{padding-bottom:1.2em}
+.c0 .engine{padding-block:6cqw}
+.engine .pair{grid-template-columns:34% 62%}
+.next{background:linear-gradient(125deg,#092643,#061323)}
+.next>div{display:flex;align-items:center;justify-content:center;gap:2em;flex-wrap:wrap;margin-top:2em}
+.next .link{margin:0}
+@media(max-width:800px){
+.engine .pair{grid-template-columns:100%;gap:32px}
+#sections.opened{gap:12px}
+.c0 .demo,.c0 .pricing{padding-top:36px}
+}
