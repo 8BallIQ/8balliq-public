@@ -5,7 +5,7 @@
   const lifetime = 180 * 86400000;
   const byId = name => document.getElementById(name);
   const choices = byId('choices'), preferences = byId('preferences'), settings = byId('settings');
-  const publicHost = location.origin === 'https://8balliq.com' && ['/', '/index.html'].includes(location.pathname);
+  const publicHost = location.origin === 'https://8balliq.com' && ['/', '/index.html', '/features', '/iq-engine', '/pricing'].includes(location.pathname);
   let active = false, expiryTimer, available = true;
   function read() {
     try {
@@ -34,7 +34,7 @@
       ad_user_data:'denied', ad_personalization:'denied'});
     let source = '';
     try { source = new URL(document.referrer).origin + '/'; } catch {}
-    gtag('set', {page_location:'https://8balliq.com/', page_referrer:source,
+    gtag('set', {page_location:location.origin + (location.pathname === '/index.html' ? '/' : location.pathname), page_referrer:source,
       allow_google_signals:false, allow_ad_personalization_signals:false, cookie_update:false});
     window.dataLayer.push({'gtm.start':Date.now(), event:'gtm.js'});
     const script = document.createElement('script');

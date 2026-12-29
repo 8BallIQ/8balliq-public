@@ -11,7 +11,7 @@ test('all internal links, assets and deployment files resolve', () => {
   for(const [,url] of files){
     if(url.startsWith('#')) assert.ok(page.includes('id="'+url.slice(1)+'"'),url);
     else if(!url.startsWith('https:')){
-      const file = url.split('?')[0].replace(/^\//,'');
+      const file = url.split('?')[0].replace(/^\//,'').replace(/^(features|iq-engine|pricing)$/, '$1.html');
       assert.ok(fs.existsSync(file),file);
       assert.ok(docker.includes(file.startsWith('assets/')?'COPY assets/':file),file);
     }
@@ -31,21 +31,45 @@ test('approved content, SEO and gallery',()=>{
 test('simulated opt-in, all click events, withdrawal and non-production suppression',()=>{
   const urls=links.filter(u=>/join-launch-list|instagram.com|facebook.com/.test(u));
   assert.equal(urls.length,5);
-  for(const origin of ['http://127.0.0.1:8926','https://8balliq.com']){
+  for(const pathname of ['/', '/features', '/iq-engine', '/pricing']) for(const origin of ['http://127.0.0.1:8926','https://8balliq.com']){
     const controls={},tags=[],events=[];
     let saved, reload=false;
     const document={cookie:'',referrer:'',getElementById:id=>controls[id]??={focus(){},setAttribute(){}},
       querySelectorAll:q=>{assert.equal(q,'a[href]');return urls.map(href=>({href,addEventListener:(_,fn)=>events.push(fn)}))},
       head:{appendChild:s=>tags.push(s.src)},createElement:()=>({})};
     const window={addEventListener(){}};
-    vm.runInNewContext(read('consent.js'),{document,window,URL,location:{origin,pathname:'/',reload(){reload=true}},
+    vm.runInNewContext(read('consent.js'),{document,window,URL,location:{origin,pathname,reload(){reload=true}},
       localStorage:{getItem:()=>saved,setItem:(_,v)=>{saved=v}},setTimeout(){},clearTimeout(){}});
     controls.decline.onclick();events.forEach(f=>f());assert.equal(tags.length,0);
     controls.accept.onclick();events.forEach(f=>f());
     if(origin.startsWith('https:')){
       assert.equal(tags.length,1);
+      assert.ok(window.dataLayer.some(x=>x[0]==='set' && x[1].page_location===origin+pathname));
       assert.deepEqual(window.dataLayer.filter(x=>x[0]==='event').map(x=>x[1]).join(','),'waitlist_click,waitlist_click,social_click,social_click,waitlist_click');
       controls.decline.onclick();assert.ok(reload);
     } else assert.equal(tags.length,0);
   }
+});
+
+test('product pages have working links, unique metadata and launch access',()=>{
+  const titles=new Set(), descriptions=new Set();
+  for(const slug of ['features','iq-engine','pricing']){
+    const html=read(slug+'.html'), url='https://8balliq.com/'+slug;
+    assert.ok(links.includes('/'+slug) && read('sitemap.xml').includes('<loc>'+url+'</loc>'));
+    assert.ok(html.includes('rel="canonical" href="'+url+'"') && html.includes('property="og:url" content="'+url+'"'));
+    assert.equal(html.match(/<h1>/g).length,1);
+    assert.ok(html.includes('https://link.8balliq.com/join-launch-list'));
+    assert.doesNotMatch(html,/\$49/);
+    titles.add(html.match(/<title>(.*?)<\/title>/)[1]);
+    descriptions.add(html.match(/name="description" content="([^"]+)"/)[1]);
+    for(const [,href] of html.matchAll(/(?:href|src)="([^"]+)"/g)){
+      if(href.startsWith('https:')) continue;
+      const [file,fragment]=href.split('#');
+      if(fragment) assert.ok((file==='/'?page:html).includes('id="'+fragment+'"'),href);
+      if(file && file!=='/') assert.ok(fs.existsSync(file.slice(1)+'.html') || fs.existsSync(file.replace(/^\//,'').split('?')[0]),href);
+    }
+  }
+  assert.equal(titles.size,3);
+  assert.equal(descriptions.size,3);
+  assert.ok(read('pricing.html').includes(page.split('<div class="plans">')[1].split('</details>')[0]));
 });
