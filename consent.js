@@ -89,7 +89,7 @@
     ['https://www.instagram.com/8balliq/', ['social_click', {platform:'instagram'}]],
     ['https://www.facebook.com/8balliq/', ['social_click', {platform:'facebook'}]]
   ]);
-  document.querySelectorAll('nav a').forEach(link => {
+  document.querySelectorAll('a[href]').forEach(link => {
     link.addEventListener('click', () => {
       if (!active || read()?.value !== 'yes') return;
       const action = links.get(link.href);
