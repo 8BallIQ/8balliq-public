@@ -359,7 +359,7 @@ html:has(dialog[open]){overflow:hidden}
 .tabs label{display:inline-flex;align-items:center;justify-content:center;gap:.55em;cursor:pointer;white-space:nowrap}
 .tabs label span{border:1px solid #30dcee80;border-radius:2em;color:#63ebff;padding:.35em .62em;font-size:.69em;font-weight:700;line-height:1.1;letter-spacing:.04em}
 .tabs input:checked+label span{background:#07203a;color:#fff}
-.p3 .story strong{color:#65f3ff}
+.p3 .story strong{color:#65f3ff;font-size:inherit;line-height:inherit;letter-spacing:normal}
 .p3 .story p{margin:0 0 1em}
 @media(max-width:960px){
   .tabs label{padding:10px 12px}
