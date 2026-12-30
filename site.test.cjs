@@ -80,6 +80,6 @@ test('Tennis demo is shipped and Break & Run is paid only', () => {
   for (const html of [page, read('pricing.html')]) {
     const cards = [...html.matchAll(/<h3>(Free|Plus|Pro)<\/h3>(.*?)<\/ul>/gs)];
     assert.deepEqual(cards.filter(m => m[2].includes('Break &amp; Run Dashboard')).map(m => m[1]), ['Plus','Pro']);
-    assert.ok(html.includes('Break &amp; Run drill and Dashboard</th><td>No</td><td>Yes</td><td>Yes</td>'));
+    assert.ok(html.includes('Break &amp; Run Dashboard</th><td>No</td><td>Yes</td><td>Yes</td>'));
   }
 });
