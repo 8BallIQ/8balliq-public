@@ -371,3 +371,8 @@ html:has(dialog[open]){overflow:hidden}
   .tabs label span{font-size:10px}
 }
 @media(max-width:370px){.tabs label{padding-inline:7px;font-size:12px}}
+
+/* Use the Century Club gold for the paid dashboard. */
+.tier li.break-run, .pricing th.break-run,
+.tabs input:not(:checked)+label[for="t3"]{color:#f6d48b}
+.tier li.break-run::before{background:linear-gradient(#ffe4a2,#e5b459);color:#142237}
