@@ -23,7 +23,7 @@ test('approved content, SEO and gallery',()=>{
   assert.ok(page.includes('rel="canonical" href="https://8balliq.com/"'));
   assert.equal(JSON.parse(page.split('application/ld+json">')[1].split('</script>')[0])['@graph'].length,2);
   for (const key of ['og:image','google-site-verification','msvalidate.01','twitter:image']) assert.ok(page.includes('"'+key+'"'));
-  assert.equal((page.match(/aria-label="Enlarge /g)||[]).length,10);
+  assert.equal((page.match(/aria-label="Enlarge /g)||[]).length,12);
   assert.equal((page.match(/class="iqvalue"/g)||[]).length,5);
   assert.match(page,/either corner pocket at that end/);
   assert.doesNotMatch(page,/Sign-up disabled|DESIGN PREVIEW|\$49|nearest corner pocket/);
@@ -81,5 +81,16 @@ test('Tennis demo is shipped and Break & Run is paid only', () => {
     const cards = [...html.matchAll(/<h3>(Free|Plus|Pro)<\/h3>(.*?)<\/ul>/gs)];
     assert.deepEqual(cards.filter(m => m[2].includes('Break &amp; Run Dashboard')).map(m => m[1]), ['Plus','Pro']);
     assert.ok(html.includes('Break &amp; Run Dashboard</th><td>No</td><td>Yes</td><td>Yes</td>'));
+  }
+});
+
+test('Both galleries show the paid dashboard before Achievements', () => {
+  for (const html of [page, read('features.html')]) {
+    assert.deepEqual([...html.matchAll(/<label for="t([0-9])">/g)].map(m=>m[1]), ['0','1','2','3','4']);
+    const panel = html.split('class="preview p3"')[1].split('class="preview p4"')[0];
+    assert.ok(html.includes('Break &amp; Run <span>PLUS &amp; PRO</span>'));
+    assert.ok(panel.includes('break-run.jpg') && panel.includes('break-run-phone.jpg'));
+    assert.ok(panel.includes(html === page ? 'href="#pricing"' : 'href="/pricing"'));
+    assert.ok(html.includes('05 &nbsp; / &nbsp; ACHIEVEMENTS'));
   }
 });
