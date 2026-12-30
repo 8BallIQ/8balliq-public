@@ -73,3 +73,13 @@ test('product pages have working links, unique metadata and launch access',()=>{
   assert.equal(descriptions.size,3);
   assert.ok(read('pricing.html').includes(page.split('<div class="plans">')[1].split('</details>')[0]));
 });
+
+test('Tennis demo is shipped and Break & Run is paid only', () => {
+  assert.match(page, /<video [^>]*controls playsinline muted loop[^>]*src="tennis-level-4.mp4"/);
+  assert.ok(fs.existsSync('tennis-level-4.jpg') && read('Dockerfile').includes('tennis-level-4.jpg'));
+  for (const html of [page, read('pricing.html')]) {
+    const cards = [...html.matchAll(/<h3>(Free|Plus|Pro)<\/h3>(.*?)<\/ul>/gs)];
+    assert.deepEqual(cards.filter(m => m[2].includes('Break &amp; Run Dashboard')).map(m => m[1]), ['Plus','Pro']);
+    assert.ok(html.includes('Break &amp; Run drill and Dashboard</th><td>No</td><td>Yes</td><td>Yes</td>'));
+  }
+});

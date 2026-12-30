@@ -347,3 +347,10 @@ html:has(dialog[open]){overflow:hidden}
 #sections.opened{gap:12px}
 .c0 .demo,.c0 .pricing{padding-top:36px}
 }
+
+#drill>div{min-width:0}
+#tennis{display:block;width:100%;height:auto;background:#011323;border-radius:12px}
+#tennis:fullscreen{height:100%;object-fit:contain}
+.demo-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;font-size:clamp(14px,1.2vw,19px);font-weight:700}
+#replay{font:inherit;color:#37e5ff;cursor:pointer;background:transparent;border:0;padding:12px 0}
+#replay:hover{text-decoration:underline}
