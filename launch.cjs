@@ -62,7 +62,7 @@ function clientIP(req){
 const mailURL='https://iq-waitlist-674191877300.australia-southeast1.run.app';
 const sendWelcome=(email,firstName)=>sendMail({mode:'welcome',to:email,firstName:firstName||''});
 async function sendMail(payload){
-  const signal=AbortSignal.timeout(6500);
+  const signal=AbortSignal.timeout(payload.mode==='marketing'?20000:6500);
   const url='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience='+encodeURIComponent(mailURL);
   const identity=await fetch(url,{headers:{'Metadata-Flavor':'Google'},redirect:'error',signal});
   if(!identity.ok)throw Error('identity');
@@ -122,6 +122,16 @@ async function handle(req,res){
   if(req.url==='/api/launch-sync'){
     const auth=req.headers.authorization||'';
     if(!/^Bearer [A-Za-z0-9._-]{120,4000}$/.test(auth))return reply(403);
+    if(d.action==='daily-marketing'){
+      try {
+        const t=await google.verifyIdToken({idToken:auth.slice(7),audience:'https://8balliq.com/api/launch-sync/daily-marketing'});
+        const p=t.getPayload();
+        if(p.sub!=='104073785686512688107'||p.email!=='iq-public-runtime@psc-8ball-iq-dev.iam.gserviceaccount.com'||!p.email_verified)return reply(403);
+      }catch{return reply(403)}
+      const c=await config();
+      const sent=await require('./marketing-report.cjs').run(c.sync,sendMail);
+      return reply(200,{ok:true,sent});
+    }
     const c=await config();
     try {
       const ticket=await google.verifyIdToken({idToken:auth.slice(7),audience:c.aud});

@@ -1,7 +1,7 @@
 FROM node:22-alpine AS api
 WORKDIR /app
 RUN npm install --ignore-scripts --no-audit --no-fund --omit=dev geoip-country@5.0.202612300343 pg@8.16.3 google-auth-library@9.15.1
-COPY launch.cjs .
+COPY launch.cjs marketing-report.cjs ./
 RUN node --check launch.cjs && node -e "require('./launch.cjs'); if(require('geoip-country').lookup('8.8.8.8')?.country!=='US') process.exit(1)"
 FROM nginxinc/nginx-unprivileged:stable-alpine
 COPY dan-signature.png break-run.jpg break-run-phone.jpg tennis-level-4.jpg tennis-level-4.mp4 achievements-phone.jpg achievements.jpg coach-phone.jpg coach.jpg dan.webp progress-phone.jpg progress.jpg psc.png results-phone.jpg results.jpg training-phone.jpg training.jpg /usr/share/nginx/html/
