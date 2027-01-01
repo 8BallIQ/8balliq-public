@@ -17,7 +17,7 @@ jobs:
         shell: python
         run: |
           import json, time, re, urllib.request as http
-          from urllib.parse import urljoin, urlsplit
+          from urllib.parse import urljoin
           from urllib.robotparser import RobotFileParser
           from xml.etree import ElementTree as ET
           from html.parser import HTMLParser
@@ -86,8 +86,9 @@ jobs:
                   graph=json.loads(html.split('<script type="application/ld+json">')[1].split('</script>')[0])
                   check({'Organization','WebSite'}<={x['@type'] for x in graph['@graph']},'Missing structured data')
           for url in sorted(assets | {x for x in links if x.startswith(site) and x not in urls}): get(url)
-          signup='https://link.8balliq.com/join-launch-list'
+          signup=site+'join'
           check({site+'privacy.html',signup,'https://www.instagram.com/8balliq/','https://www.facebook.com/8balliq/'}<=links,'Missing public navigation link')
-          form=urlsplit(get(signup)[1])
-          check(form.hostname=='docs.google.com' and form.path.endswith('/1FAIpQLSfEsl7qgG3Ga5uhGbAB0s_3rsBYE_VPcEDznGHSssgnWVx0lg/viewform'),'Wrong waitlist form')
+          page, final, mime=get(signup)
+          check(final==signup and mime=='text/html' and b'/join.js' in page, 'Website signup unavailable')
+          check(b'/api/launch-list' in get(site+'join.js')[0], 'Missing website registration handler')
           print('Public SEO checks passed')
