@@ -46,3 +46,28 @@ test('retry cannot be invoked by unauthenticated visitors',async()=>{
   await sandbox.module.exports.handle({url:'/api/launch-sync',method:'POST',headers:{'content-type':'application/json'},setEncoding(){return ['{"action":"retry-mail"}']}},
     {writeHead(status){assert.equal(status,403)},end(){}});
 });
+const {notifyOwner}=sandbox.module.exports;
+test('one private alert per new ticket, no extra recipient on repeats',async()=>{
+  const alerts=[];
+  for(const ticket of ['one',null]){
+    const pool={query:async()=>({rows:[{ticket}]})};
+    await register(pool,['test@example.org'],async()=>{},async id=>alerts.push(id));
+  }
+  assert.deepEqual(alerts,['one']);
+});
+test('owner alert uses stored values, retries independently and skips acknowledged items',async()=>{
+  let done=false;
+  const person={id:'one',email:'test@example.org'};
+  const pool={query:async q=>{
+    if(q.text.includes('claim_owner'))return {rows:done?[]:[person]};
+    assert.match(q.text,/owner_accepted/);
+    done=true;
+  }};
+  assert.equal(await notifyOwner(pool,'one',async()=>{throw Error()}),false);
+  assert.equal(done,false);
+  assert.equal(await notifyOwner(pool,null,async p=>{assert.equal(p.person,person);assert.equal(p.mode,'owner');assert.equal(p.to,undefined)}),true);
+  assert.equal(await notifyOwner(pool,null),null);
+});
+test('retired spreadsheet actions never return registration rows',()=>{
+  assert.doesNotMatch(fs.readFileSync('launch.cjs','utf8'),/launch\.(pending|ack)\(/);
+});

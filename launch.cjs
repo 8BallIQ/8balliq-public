@@ -60,7 +60,8 @@ function clientIP(req){
   return isIP(ip)?ip:null;
 }
 const mailURL='https://iq-waitlist-674191877300.australia-southeast1.run.app';
-async function sendWelcome(email){
+const sendWelcome=email=>sendMail({mode:'welcome',to:email});
+async function sendMail(payload){
   const signal=AbortSignal.timeout(6500);
   const url='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience='+encodeURIComponent(mailURL);
   const identity=await fetch(url,{headers:{'Metadata-Flavor':'Google'},redirect:'error',signal});
@@ -68,7 +69,7 @@ async function sendWelcome(email){
   const jwt=(await identity.text()).trim();
   const response=await fetch(mailURL+'/',{method:'POST',redirect:'error',signal,
     headers:{Authorization:'Bearer '+jwt,'X-Waitlist-Identity':jwt,'Content-Type':'application/json'},
-    body:JSON.stringify({mode:'welcome',to:email})});
+    body:JSON.stringify(payload)});
   if(response.status!==202 || await response.text()!=='accepted')throw Error('not accepted');
 }
 async function deliver(pool,id,email,send=sendWelcome){
@@ -81,11 +82,24 @@ async function deliver(pool,id,email,send=sendWelcome){
     return false;
   }
 }
-async function register(pool,values,send=sendWelcome){
+async function notifyOwner(pool,ticket,send=sendMail){
+  try{
+    const {rows}=await pool.query({text:'select * from launch.claim_owner($1::uuid)',values:[ticket],query_timeout:2200});
+    if(!rows.length)return null;
+    const person=rows[0];
+    await send({mode:'owner',person});
+    await pool.query({text:'select launch.owner_accepted($1::uuid)',values:[person.id],query_timeout:2200});
+    return true;
+  }catch{
+    console.error('Owner notification pending retry');
+    return false;
+  }
+}
+async function register(pool,values,send=sendWelcome,onNew){
   const result=await pool.query('select launch.register_now($1,$2,$3,$4,$5,$6,$7::jsonb) as ticket',values);
   if(result.rows.length!==1)throw Error('registration');
   const ticket=result.rows[0].ticket;
-  if(ticket)await deliver(pool,ticket,values[0],send);
+  if(ticket)await Promise.all([deliver(pool,ticket,values[0],send),onNew?.(ticket)]);
 }
 async function handle(req,res){
   const reply=(status,data={ok:false})=>{
@@ -114,16 +128,8 @@ async function handle(req,res){
     }catch{return reply(403)}
     if(d.action==='retry-mail'){
       const {rows}=await c.sync.query('select * from launch.mail_retry()');
-      const sent=await Promise.all(rows.map(r=>deliver(c.sync,r.id,r.email)));
-      return reply(200,{processed:sent.length,failed:sent.filter(ok=>!ok).length});
-    }
-    if(d.action==='pending'){
-      const result=await c.sync.query('select * from launch.pending()');
-      return reply(200,{rows:result.rows});
-    }
-    if(d.action==='ack'&&Array.isArray(d.ids)&&d.ids.length<=20&&d.ids.every(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x))){
-      await c.sync.query('select launch.ack($1::uuid[])',[d.ids]);
-      return reply(200,{ok:true});
+      const sent=await Promise.all([...rows.map(r=>deliver(c.sync,r.id,r.email)),notifyOwner(c.sync,null)]);
+      return reply(200,{processed:sent.filter(x=>x!==null).length,failed:sent.filter(x=>x===false).length});
     }
     return reply(400);
   }
@@ -132,7 +138,7 @@ async function handle(req,res){
   const values=parse(d);
   if(!values)return reply(400);
   const c=await config();
-  await register(c.signup,values);
+  await register(c.signup,values,sendWelcome,id=>notifyOwner(c.sync,id));
   return reply(200,{ok:true});
 }
 if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
@@ -144,4 +150,4 @@ if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
   nginx.once('exit',code=>process.exit(code??1));
   process.once('SIGTERM',()=>nginx.kill('SIGQUIT'));
 });
-module.exports={parse,allow,handle,register,sendWelcome};
+module.exports={parse,allow,handle,register,sendWelcome,notifyOwner};
