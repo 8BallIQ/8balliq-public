@@ -59,6 +59,34 @@ function clientIP(req){
   const ip=(chain.at(-2)??chain.at(-1)).trim();
   return isIP(ip)?ip:null;
 }
+const mailURL='https://iq-waitlist-674191877300.australia-southeast1.run.app';
+async function sendWelcome(email){
+  const signal=AbortSignal.timeout(6500);
+  const url='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience='+encodeURIComponent(mailURL);
+  const identity=await fetch(url,{headers:{'Metadata-Flavor':'Google'},redirect:'error',signal});
+  if(!identity.ok)throw Error('identity');
+  const jwt=(await identity.text()).trim();
+  const response=await fetch(mailURL+'/',{method:'POST',redirect:'error',signal,
+    headers:{Authorization:'Bearer '+jwt,'X-Waitlist-Identity':jwt,'Content-Type':'application/json'},
+    body:JSON.stringify({mode:'welcome',to:email})});
+  if(response.status!==202 || await response.text()!=='accepted')throw Error('not accepted');
+}
+async function deliver(pool,id,email,send=sendWelcome){
+  try {
+    await send(email);
+    await pool.query({text:'select launch.mail_accepted($1::uuid)',values:[id],query_timeout:2500});
+    return true;
+  } catch {
+    console.error('Launch confirmation pending retry',id);
+    return false;
+  }
+}
+async function register(pool,values,send=sendWelcome){
+  const result=await pool.query('select launch.register_now($1,$2,$3,$4,$5,$6,$7::jsonb) as ticket',values);
+  if(result.rows.length!==1)throw Error('registration');
+  const ticket=result.rows[0].ticket;
+  if(ticket)await deliver(pool,ticket,values[0],send);
+}
 async function handle(req,res){
   const reply=(status,data={ok:false})=>{
     res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));
@@ -84,6 +112,11 @@ async function handle(req,res){
       const ticket=await google.verifyIdToken({idToken:auth.slice(7),audience:c.aud});
       if(ticket.getPayload().sub!==c.sub)return reply(403);
     }catch{return reply(403)}
+    if(d.action==='retry-mail'){
+      const {rows}=await c.sync.query('select * from launch.mail_retry()');
+      const sent=await Promise.all(rows.map(r=>deliver(c.sync,r.id,r.email)));
+      return reply(200,{processed:sent.length,failed:sent.filter(ok=>!ok).length});
+    }
     if(d.action==='pending'){
       const result=await c.sync.query('select * from launch.pending()');
       return reply(200,{rows:result.rows});
@@ -99,8 +132,7 @@ async function handle(req,res){
   const values=parse(d);
   if(!values)return reply(400);
   const c=await config();
-  const result=await c.signup.query('select launch.register($1,$2,$3,$4,$5,$6,$7::jsonb) as ok',values);
-  if(result.rows[0]?.ok!==true)throw Error('registration');
+  await register(c.signup,values);
   return reply(200,{ok:true});
 }
 if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
@@ -112,4 +144,4 @@ if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
   nginx.once('exit',code=>process.exit(code??1));
   process.once('SIGTERM',()=>nginx.kill('SIGQUIT'));
 });
-module.exports={parse,allow,handle};
+module.exports={parse,allow,handle,register,sendWelcome};
