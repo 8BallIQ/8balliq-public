@@ -11,8 +11,56 @@ test('branded HTML escapes input, counts attributed signups and handles empty co
 test('acknowledge only after acceptance and skip repeat sends',async()=>{
  let accepted=false,count=0;
  const db={async query(q){if(q.includes('daily_marketing'))return {rows:[{data:accepted?null:data}]};accepted=true;}};
- await assert.rejects(run(db,async()=>{throw Error('retry')}));
+ await assert.rejects(run(db,async()=>{throw Error('retry')},mock([])));
  assert.equal(accepted,false);
  const send=async m=>{assert.equal(m.mode,'marketing');assert.ok(m.report.text.includes('31 Dec'));count++};
- assert.equal(await run(db,send),true);assert.equal(await run(db,send),false);assert.equal(count,1);
+ assert.equal(await run(db,send,mock([])),true);assert.equal(await run(db,send,mock([])),false);assert.equal(count,1);
+});
+
+const {readSEO}=require('./seo-result.cjs');
+const mock=(runs,count=runs.length)=>async()=>({ok:true,json:async()=>({workflow_runs:runs,total_count:count})});
+const check={id:101,run_number:8,head_branch:'main',event:'schedule',path:'.github/workflows/public-seo.yml',
+  status:'completed',conclusion:'failure',created_at:'2026-12-31T02:47:54Z',updated_at:'2026-12-31T02:48:34Z'};
+const fix={...check,id:102,run_number:9,event:'push',conclusion:'success',updated_at:'2026-12-31T02:56:33Z'};
+test('Perth day, main branch and SEO workflow only',async()=>{
+  const results=[check,{...fix,head_branch:'dev'},{...fix,path:'other.yml'},{...fix,event:'pull_request'},
+    {...fix,created_at:'2026-12-31T16:00:00Z'},{...fix,created_at:'2026-12-30T15:59:59Z'}];
+  let target;
+  const seo=await readSEO(data.day,async url=>{target=new URL(url);return mock(results)()});
+  assert.equal(target.searchParams.get('created'),'2026-12-30T16:00:00Z..2026-12-31T15:59:59Z');
+  assert.equal(seo.label,'Failed');
+  assert.match(seo.note,/10:48 AWST failed/);
+});
+test('shows scheduled failure and later recovery with a trusted link in both formats',async()=>{
+  let message;
+  const db={query:async()=>({rows:[{data}]})};
+  await run(db,async m=>{message=m.report},mock([{...fix,html_url:'https://example.invalid'},check]));
+  for(const part of [message.html,message.text]){
+    assert.match(part,/Passed after an earlier failure/);
+    assert.match(part,/10:48 AWST failed/);
+    assert.match(part,/10:56 AWST passed/);
+    assert.ok(part.includes('https://github.com/8BallIQ/8balliq-public/actions/runs/102'));
+    assert.ok(!part.includes('example.invalid'));
+  }
+});
+test('separates passes, missed schedules, pending runs and cancellations',async()=>{
+  for(const [runs,label] of [
+    [[{...check,conclusion:'success'}],'Passed'],[[],'No check recorded'],
+    [[{...check,status:'in_progress',conclusion:null}],'Pending'],
+    [[{...check,conclusion:'cancelled'}],'Cancelled'],
+    [[{...check,conclusion:'timed_out'}],'Failed']]){
+    assert.equal((await readSEO(data.day,mock(runs))).label,label);
+  }
+  assert.match((await readSEO(data.day,mock([fix]))).note,/No scheduled check/);
+});
+test('GitHub errors and partial results never suppress email or claim a pass',async()=>{
+  for(const request of [mock([fix],2),async()=>({ok:false}),async()=>{throw Error('timeout')}]){
+    let sent=0;
+    await run({query:async()=>({rows:[{data}]})},async({report})=>{
+      assert.ok(report.html.includes('Result unavailable'));
+      assert.ok(report.text.includes('Launch list growth'));
+      sent++;
+    },request);
+    assert.equal(sent,1);
+  }
 });
