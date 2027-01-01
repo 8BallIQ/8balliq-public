@@ -97,7 +97,6 @@
   });
   const links = new Map([
     [location.origin+'/join', ['waitlist_click', {}]],
-    ['https://link.8balliq.com/join-launch-list', ['waitlist_click', {}]],
     ['https://www.instagram.com/8balliq/', ['social_click', {platform:'instagram'}]],
     ['https://www.facebook.com/8balliq/', ['social_click', {platform:'facebook'}]]
   ]);

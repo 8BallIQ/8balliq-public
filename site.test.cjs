@@ -29,7 +29,7 @@ test('approved content, SEO and gallery',()=>{
   assert.doesNotMatch(page,/Sign-up disabled|DESIGN PREVIEW|\$49|nearest corner pocket/);
 });
 test('simulated opt-in, all click events, withdrawal and non-production suppression',()=>{
-  const urls=links.filter(u=>/join-launch-list|instagram.com|facebook.com/.test(u));
+  const urls=links.filter(u=>/\/join$|instagram.com|facebook.com/.test(u));
   assert.equal(urls.length,5);
   for(const pathname of ['/', '/features', '/iq-engine', '/pricing']) for(const origin of ['http://127.0.0.1:8926','https://8balliq.com']){
     const controls={},tags=[],events=[];
@@ -58,7 +58,7 @@ test('product pages have working links, unique metadata and launch access',()=>{
     assert.ok(links.includes('/'+slug) && read('sitemap.xml').includes('<loc>'+url+'</loc>'));
     assert.ok(html.includes('rel="canonical" href="'+url+'"') && html.includes('property="og:url" content="'+url+'"'));
     assert.equal(html.match(/<h1>/g).length,1);
-    assert.ok(html.includes('https://link.8balliq.com/join-launch-list'));
+    assert.ok(html.includes('https://8balliq.com/join'));
     assert.doesNotMatch(html,/\$49/);
     titles.add(html.match(/<title>(.*?)<\/title>/)[1]);
     descriptions.add(html.match(/name="description" content="([^"]+)"/)[1]);
