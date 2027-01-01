@@ -18,4 +18,4 @@ USER nginx
 RUN nginx -t && node -e "require('/app/launch.cjs')"
 EXPOSE 8080
 
-CMD ["/bin/sh","-c","node /app/launch.cjs & exec nginx -g 'daemon off;'"]
+CMD ["node","/app/launch.cjs"]

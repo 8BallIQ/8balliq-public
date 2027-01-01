@@ -93,5 +93,10 @@ async function handle(req,res){
 if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
   console.error('Launch operation failed',/^[A-Z0-9_]{1,25}$/.test(e.code||'')?e.code:'unavailable');
   if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});res.end();
-})).listen(9090,'127.0.0.1');
+})).listen(9090,'127.0.0.1',()=>{
+  console.log('Launch API listening');
+  const nginx=require('node:child_process').spawn('nginx',['-g','daemon off;'],{stdio:'inherit'});
+  nginx.once('exit',code=>process.exit(code??1));
+  process.once('SIGTERM',()=>nginx.kill('SIGQUIT'));
+});
 module.exports={parse,allow,handle};
