@@ -4,7 +4,7 @@ RUN npm install --ignore-scripts --no-audit --no-fund --omit=dev geoip-country@5
 COPY launch.cjs .
 RUN node --check launch.cjs && node -e "require('./launch.cjs'); if(require('geoip-country').lookup('8.8.8.8')?.country!=='US') process.exit(1)"
 FROM nginxinc/nginx-unprivileged:stable-alpine
-COPY break-run.jpg break-run-phone.jpg tennis-level-4.jpg tennis-level-4.mp4 achievements-phone.jpg achievements.jpg coach-phone.jpg coach.jpg dan.webp progress-phone.jpg progress.jpg psc.png results-phone.jpg results.jpg training-phone.jpg training.jpg /usr/share/nginx/html/
+COPY dan-signature.png break-run.jpg break-run-phone.jpg tennis-level-4.jpg tennis-level-4.mp4 achievements-phone.jpg achievements.jpg coach-phone.jpg coach.jpg dan.webp progress-phone.jpg progress.jpg psc.png results-phone.jpg results.jpg training-phone.jpg training.jpg /usr/share/nginx/html/
 COPY public.conf /etc/nginx/conf.d/default.conf
 COPY join.js join.css features.html iq-engine.html pricing.html marketing.js marketing.css index.html style.css privacy.html consent.js 400.ttf 700.ttf OFL.txt logo.png table.jpg 8balliq-share.jpg robots.txt sitemap.xml /usr/share/nginx/html/
 # Only the public www hostname redirects. Preserve the original path and query.
