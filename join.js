@@ -30,6 +30,7 @@
         </select></label>
         <div class="trap" aria-hidden="true"><label>Leave blank<input tabindex="-1" autocomplete="off" name="website"></label></div>
         <label class="agree"><input type="checkbox" name="consent" value="yes" required><span>I agree to receive 8-Ball IQ launch emails and previews. I can unsubscribe at any time.</span></label>
+        <div id="campaign-choice" hidden><label class="agree"><input id="launch-campaign" type="checkbox"><span>Include the campaign and ad that brought me here with my registration (optional)</span></label></div>
         <label class="agree"><input id="launch-meta" type="checkbox"><span>Allow Meta Pixel to measure ad visits, form views and sign-ups (optional)</span></label>
         <div role="alert"></div>
         <button class="primary" type="submit">Join the launch list →</button>

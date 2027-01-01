@@ -48,7 +48,7 @@ function parse(d){
   if(!/^\p{L}[\p{L}\p{M} ,()&.\u2019'\u002d]{1,69}$/u.test(country))return;
   if(email.length>254||!/^([a-z0-9][a-z0-9.%_+'-]{0,63})@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email)||email.includes('..')||email.includes('.@'))return;
   const meta={};
-  for(const k of ['source','medium','campaign','device','page','referrer']){
+  for(const k of ['source','medium','campaign','content','term','device','page','referrer']){
     const val=clean(d.meta?.[k]);
     if(/^[a-z0-9 ./_-]{1,80}$/i.test(val))meta[k]=val;
   }
@@ -84,7 +84,7 @@ async function deliver(pool,id,email,send=sendWelcome,firstName){
 }
 async function notifyOwner(pool,ticket,send=sendMail){
   try{
-    const {rows}=await pool.query({text:'select * from launch.claim_owner($1::uuid)',values:[ticket],query_timeout:2200});
+    const {rows}=await pool.query({text:'select * from launch.claim_owner_attributed($1::uuid)',values:[ticket],query_timeout:2200});
     if(!rows.length)return null;
     const person=rows[0];
     await send({mode:'owner',person});

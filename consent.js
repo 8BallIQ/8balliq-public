@@ -14,7 +14,9 @@
     } catch { available = false; }
     return null;
   }
+  const visitKey = '8biq.visit.v1';
   function clearAnalytics() {
+    try { sessionStorage.removeItem(visitKey); } catch {}
     if (!publicHost) return;
     for (const cookie of document.cookie.split(';')) {
       const name = cookie.trim().split('=')[0];
@@ -28,6 +30,7 @@
   function enable() {
     if (active || !publicHost) return;
     active = true;
+    rememberVisit();
     window['ga-disable-' + id] = false;
     window.dataLayer = window.dataLayer || [];
     gtag('consent', 'default', {analytics_storage:'granted', ad_storage:'denied',
@@ -60,6 +63,7 @@
       if (active) { active = false; location.reload(); return; }
     }
     show(!saved);
+    campaignChoice();
   }
   function decide(value) {
     try {
@@ -84,13 +88,41 @@
   settings.onclick = () => { show(true); byId('decline').focus(); };
   byId('accept').onclick = () => decide('yes');
   byId('decline').onclick = () => decide('no');
-  window.launchAttribution = () => {
-    if (!active || read()?.value !== 'yes') return {};
+  function tags() {
+    const result = {};
+    if (!publicHost || !location.search) return result;
     const params = new URLSearchParams(location.search);
+    for (const name of ['source','medium','campaign','content','term']) {
+      const value = params.get('utm_'+name)?.trim();
+      if (value && /^[a-z0-9 ./_-]{1,80}$/i.test(value)) result[name] = value;
+    }
+    return result;
+  }
+  function campaignChoice() {
+    const box = byId('campaign-choice');
+    if (box) box.hidden = !!read() || !Object.keys(tags()).length;
+  }
+  window.addEventListener('launch-list-ready', campaignChoice);
+  window.addEventListener('launch-list-open', campaignChoice);
+  function visit(data) {
     let referrer = '';
     try { referrer = new URL(document.referrer).hostname; } catch {}
-    return {source:params.get('utm_source'), medium:params.get('utm_medium'), campaign:params.get('utm_campaign'),
-      page:location.pathname, device:window.innerWidth<760?'mobile':'desktop', referrer};
+    return {...data, page:location.pathname, device:window.innerWidth<760?'mobile':'desktop', referrer};
+  }
+  function rememberVisit() {
+    const data = tags();
+    if (!Object.keys(data).length) return;
+    try { sessionStorage.setItem(visitKey, JSON.stringify({until:read().until, data:visit(data)})); } catch {}
+  }
+  window.launchAttribution = () => {
+    const consent = read();
+    if (!consent && byId('launch-campaign')?.checked) return tags();
+    if (!active || consent?.value !== 'yes') return {};
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(visitKey));
+      if (saved?.until === consent.until && saved.data) return saved.data;
+    } catch {}
+    return visit(tags());
   };
   window.addEventListener('launch-list-confirmed', () => {
     if (active && read()?.value === 'yes') gtag('event','waitlist_signup',{send_to:id});
