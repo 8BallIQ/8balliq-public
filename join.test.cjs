@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const script = fs.readFileSync('join.js','utf8');
-function mount(pathname, ok, code) {
+function mount(pathname, ok, code, created) {
   const events = [], fields = {}, link = {removeAttribute(){},addEventListener(k,f){this[k]=f}};
   const modal = {
     open:false, setAttribute(){}, showModal(){this.open=true}, addEventListener(k,f){this['on'+k]=f},
@@ -16,7 +16,7 @@ function mount(pathname, ok, code) {
     location,history:{replaceState(a,b,p){location.pathname=p}},Intl,Option:class {constructor(name,value){this.value=value}},
     window:{dispatchEvent:e=>events.push(e.type)},Event,AbortController,setTimeout,clearTimeout,
     FormData:class { *[Symbol.iterator](){yield ['email','sample@example.com']} },
-    fetch:async url=>({ok:true,json:async()=>url==='/api/launch-country'?{country:code}:{ok}})
+    fetch:async url=>({ok:true,json:async()=>url==='/api/launch-country'?{country:code}:{ok,created}})
   });
   return {fields,link,modal,location,events};
 }
@@ -39,7 +39,8 @@ test('Only an acknowledged submission triggers success',async()=>{
   for (const ok of [false,true]){
     const {fields,events}=mount('/join',ok);
     await fields.form.submit({preventDefault(){}});
-    assert.equal(events.length,Number(ok));
+    assert.equal(events.filter(x=>x==='launch-list-confirmed').length,Number(ok));
+    assert.ok(!events.includes('launch-list-new'));
     if (!ok) assert.match(fields['[role=alert]'].textContent,/confirm/);
   }
 });
@@ -50,5 +51,13 @@ test('Country suggestion, fallback and manual override',async()=>{
     await new Promise(setImmediate);
     assert.equal(field.options.length,249);
     assert.equal(field.value,expected);
+  }
+});
+
+test('only a confirmed new registration counts as a Meta lead',async()=>{
+  for(const created of [true,false,undefined]){
+    const {fields,events}=mount('/join',true,'AU',created);
+    await fields.form.submit({preventDefault(){}});
+    assert.equal(events.filter(x=>x==='launch-list-new').length,Number(created===true));
   }
 });

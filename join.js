@@ -30,6 +30,7 @@
         </select></label>
         <div class="trap" aria-hidden="true"><label>Leave blank<input tabindex="-1" autocomplete="off" name="website"></label></div>
         <label class="agree"><input type="checkbox" name="consent" value="yes" required><span>I agree to receive 8-Ball IQ launch emails and previews. I can unsubscribe at any time.</span></label>
+        <label class="agree"><input id="launch-meta" type="checkbox"><span>Allow Meta Pixel to measure ad visits, form views and sign-ups (optional)</span></label>
         <div role="alert"></div>
         <button class="primary" type="submit">Join the launch list →</button>
         <p class="note">No account or payment needed. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
@@ -310,10 +311,11 @@
     } catch { /* No suggestion needed to join. */ }
   }
   const direct = location.pathname === '/join';
-  const show = () => { if (!modal.open) modal.showModal(); title.focus(); suggestCountry(); };
+  const show = () => { if (!modal.open) { modal.showModal(); window.dispatchEvent(new Event('launch-list-open')); } title.focus(); suggestCountry(); };
   const close = () => modal.close();
   find('.close').onclick = find('.success button').onclick = close;
   modal.addEventListener('close', () => {
+    window.dispatchEvent(new Event('launch-list-close'));
     if (location.pathname === '/join') history.replaceState(null,'','/');
   });
   document.querySelectorAll('a.join').forEach(link=>{
@@ -340,13 +342,16 @@
         body:JSON.stringify(data),signal:controller.signal,credentials:'omit',referrerPolicy:'origin'});
       if (res.status===429) {error.textContent='Please wait a few minutes before trying again.';return;}
       if (res.status===400) {error.textContent='Check your name, email, country and playing level, then try again.';return;}
-      if (!res.ok || (await res.json()).ok!==true) throw Error('Unconfirmed');
+      const response = res.ok && await res.json();
+      if (response.ok!==true) throw Error('Unconfirmed');
       form.reset();
+      window.dispatchEvent(new Event('launch-list-ready'));
       find('.entry').hidden=true;
       find('.success').hidden=false;
       title.textContent=data.first ? 'You’re on the list, '+data.first.trim()+'!' : 'You’re on the list!';
       if (modal.open) title.focus();
       window.dispatchEvent(new Event('launch-list-confirmed'));
+      if (response.created === true) window.dispatchEvent(new Event('launch-list-new'));
     } catch {
       error.textContent='We couldn’t confirm your registration. Please try again or email dan@8balliq.com.';
     } finally {
@@ -355,5 +360,6 @@
       button.textContent='Join the launch list →';
     }
   });
+  window.dispatchEvent(new Event('launch-list-ready'));
   if(direct) show();
 })();

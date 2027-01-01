@@ -17,7 +17,7 @@ test('store before send, only mark accepted after delivery provider accepts',asy
     const request=register(pool,['test@example.org'],async email=>{
       assert.equal(email,'test@example.org');log.push('send');if(mode==='failure')throw Error();
     });
-    if(mode==='dbError')await assert.rejects(request);else await request;
+    if(mode==='dbError')await assert.rejects(request);else assert.equal(await request,mode!=='duplicate');
     assert.deepEqual(log,['register',...({new:['send','ack'],failure:['send']}[mode]||[])]);
   }
 });

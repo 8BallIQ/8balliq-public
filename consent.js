@@ -110,4 +110,74 @@
   window.addEventListener('storage', e => { if (e.key === key || e.key === null) sync(); });
   window.addEventListener('pageshow', e => { if (e.persisted) sync(); });
   sync();
+  // Advertising is a separate, default-off preference. Never use analytics or email consent.
+  const pixel = '3036131833428887', metaKey = '8biq.meta.v1';
+  let started = false, enabled = false, metaTimer, viewed = false;
+  const allowed = () => {
+    try { return publicHost && Number(localStorage.getItem(metaKey)) > Date.now(); }
+    catch { return false; }
+  };
+  function emit(name) {
+    if (!enabled || !allowed()) return;
+    try { window.fbq('trackSingle', pixel, name); } catch { /* Optional measurement. */ }
+  }
+  function viewForm() {
+    const dialog = byId('launch');
+    if (enabled && !viewed && dialog?.open && !dialog.querySelector('.entry').hidden) {
+      viewed = true;
+      emit('ViewContent');
+    }
+  }
+  function syncMeta() {
+    const yes = allowed();
+    clearTimeout(metaTimer);
+    for (const id of ['meta-opt','launch-meta']) {
+      const control = byId(id);
+      if (!control) continue;
+      control.checked = yes;
+      control.onchange = () => {
+        try { localStorage.setItem(metaKey, control.checked ? String(Date.now()+lifetime) : '0'); }
+        catch { control.checked = false; }
+        syncMeta();
+      };
+    }
+    if (!yes) {
+      if (enabled) {
+        enabled = false;
+        try { window.fbq('consent','revoke'); } catch {}
+      }
+      if (publicHost) for (const name of ['_fbp','_fbc']) {
+        for (const scope of ['', '; Domain=8balliq.com'])
+          document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax' + scope;
+      }
+      return;
+    }
+    metaTimer = setTimeout(syncMeta, Math.min(2147483647,Number(localStorage.getItem(metaKey))-Date.now()+10));
+    if (enabled) return;
+    enabled = true;
+    if (started) { window.fbq('consent','grant'); viewForm(); return; }
+    started = true;
+    if (!window.fbq) {
+      const q = window.fbq = function() {
+        if (q.callMethod) q.callMethod.apply(q, arguments);
+        else q.queue.push(arguments);
+      };
+      window._fbq=q; q.push=q; q.loaded=true; q.version='2.0'; q.queue=[];
+    }
+    window.fbq('set','autoConfig',false,pixel);
+    window.fbq('init',pixel);
+    emit('PageView');
+    viewForm();
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    document.head.appendChild(script);
+  }
+  window.addEventListener('launch-list-ready',syncMeta);
+  window.addEventListener('launch-list-open',viewForm);
+  window.addEventListener('launch-list-close',()=>{viewed=false;});
+  window.addEventListener('launch-list-new',()=>emit('Lead'));
+  window.addEventListener('storage',e=>{ if (!e.key || e.key===metaKey) syncMeta(); });
+  window.addEventListener('pageshow',syncMeta);
+  syncMeta();
 })();

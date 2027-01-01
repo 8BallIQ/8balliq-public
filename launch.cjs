@@ -100,6 +100,7 @@ async function register(pool,values,send=sendWelcome,onNew){
   if(result.rows.length!==1)throw Error('registration');
   const ticket=result.rows[0].ticket;
   if(ticket)await Promise.all([deliver(pool,ticket,values[0],send,values[1]),onNew?.(ticket)]);
+  return Boolean(ticket);
 }
 async function handle(req,res){
   const reply=(status,data={ok:false})=>{
@@ -138,8 +139,8 @@ async function handle(req,res){
   const values=parse(d);
   if(!values)return reply(400);
   const c=await config();
-  await register(c.signup,values,sendWelcome,id=>notifyOwner(c.sync,id));
-  return reply(200,{ok:true});
+  const created=await register(c.signup,values,sendWelcome,id=>notifyOwner(c.sync,id));
+  return reply(200,{ok:true,created});
 }
 if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
   console.error('Launch operation failed',/^[A-Z0-9_]{1,25}$/.test(e.code||'')?e.code:'unavailable');
