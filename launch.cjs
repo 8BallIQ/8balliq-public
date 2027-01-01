@@ -60,7 +60,7 @@ function clientIP(req){
   return isIP(ip)?ip:null;
 }
 const mailURL='https://iq-waitlist-674191877300.australia-southeast1.run.app';
-const sendWelcome=email=>sendMail({mode:'welcome',to:email});
+const sendWelcome=(email,firstName)=>sendMail({mode:'welcome',to:email,firstName:firstName||''});
 async function sendMail(payload){
   const signal=AbortSignal.timeout(6500);
   const url='http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience='+encodeURIComponent(mailURL);
@@ -72,9 +72,9 @@ async function sendMail(payload){
     body:JSON.stringify(payload)});
   if(response.status!==202 || await response.text()!=='accepted')throw Error('not accepted');
 }
-async function deliver(pool,id,email,send=sendWelcome){
+async function deliver(pool,id,email,send=sendWelcome,firstName){
   try {
-    await send(email);
+    await send(email,firstName);
     await pool.query({text:'select launch.mail_accepted($1::uuid)',values:[id],query_timeout:2500});
     return true;
   } catch {
@@ -99,7 +99,7 @@ async function register(pool,values,send=sendWelcome,onNew){
   const result=await pool.query('select launch.register_now($1,$2,$3,$4,$5,$6,$7::jsonb) as ticket',values);
   if(result.rows.length!==1)throw Error('registration');
   const ticket=result.rows[0].ticket;
-  if(ticket)await Promise.all([deliver(pool,ticket,values[0],send),onNew?.(ticket)]);
+  if(ticket)await Promise.all([deliver(pool,ticket,values[0],send,values[1]),onNew?.(ticket)]);
 }
 async function handle(req,res){
   const reply=(status,data={ok:false})=>{
@@ -127,8 +127,8 @@ async function handle(req,res){
       if(ticket.getPayload().sub!==c.sub)return reply(403);
     }catch{return reply(403)}
     if(d.action==='retry-mail'){
-      const {rows}=await c.sync.query('select * from launch.mail_retry()');
-      const sent=await Promise.all([...rows.map(r=>deliver(c.sync,r.id,r.email)),notifyOwner(c.sync,null)]);
+      const {rows}=await c.sync.query('select * from launch.welcome_retry()');
+      const sent=await Promise.all([...rows.map(r=>deliver(c.sync,r.id,r.email,sendWelcome,r.first_name)),notifyOwner(c.sync,null)]);
       return reply(200,{processed:sent.filter(x=>x!==null).length,failed:sent.filter(x=>x===false).length});
     }
     return reply(400);

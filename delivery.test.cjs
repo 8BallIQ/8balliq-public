@@ -27,10 +27,10 @@ test('only strict acknowledgement from authenticated mail service counts',async(
       if(url.startsWith('http://metadata.google.internal/'))return {ok:true,text:async()=>'test-token'};
       assert.equal(url,'https://iq-waitlist-674191877300.australia-southeast1.run.app/');
       assert.equal(opts.headers.Authorization,'Bearer test-token');
-      assert.deepEqual(JSON.parse(opts.body),{mode:'welcome',to:'test@example.org'});
+      assert.deepEqual(JSON.parse(opts.body),{mode:'welcome',to:'test@example.org',firstName:'Dan'});
       return {status,text:async()=>'accepted'};
     };
-    if(status===202)await sendWelcome('test@example.org');else await assert.rejects(sendWelcome('test@example.org'));
+    if(status===202)await sendWelcome('test@example.org','Dan');else await assert.rejects(sendWelcome('test@example.org','Dan'));
   }
 });
 test('a lost acknowledgement leaves retry possible and does not roll back signup',async()=>{
@@ -70,4 +70,12 @@ test('owner alert uses stored values, retries independently and skips acknowledg
 });
 test('retired spreadsheet actions never return registration rows',()=>{
   assert.doesNotMatch(fs.readFileSync('launch.cjs','utf8'),/launch\.(pending|ack)\(/);
+});
+test('signup forwards given name only and retry uses the stored first name',async()=>{
+  const sent=[];
+  await register({query:async()=>({rows:[{ticket:'abc'}]})},['player@example.org','Mary Jane','Smith'],async(...args)=>sent.push(args));
+  assert.deepEqual(sent,[['player@example.org','Mary Jane']]);
+  const src=fs.readFileSync('launch.cjs','utf8');
+  assert.match(src,/launch\.welcome_retry\(\)/);
+  assert.match(src,/deliver\(c.sync,r.id,r.email,sendWelcome,r.first_name\)/);
 });
