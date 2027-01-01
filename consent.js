@@ -85,7 +85,7 @@
     settings.focus({preventScroll:true});
   }
   settings.hidden = false;
-  settings.onclick = () => { show(true); byId('decline').focus(); };
+  settings.onclick = () => { const option = byId('advertising-choice'); if (option) option.hidden = false; show(true); byId('decline').focus(); };
   byId('accept').onclick = () => decide('yes');
   byId('decline').onclick = () => decide('no');
   function tags() {

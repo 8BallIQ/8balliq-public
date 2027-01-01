@@ -376,3 +376,7 @@ html:has(dialog[open]){overflow:hidden}
 .tier li.break-run, .pricing th.break-run,
 .tabs input:not(:checked)+label[for="t3"]{color:#f6d48b}
 .tier li.break-run::before{background:linear-gradient(#ffe4a2,#e5b459);color:#142237}
+
+#advertising-choice {flex-basis:100%;border-top:1px solid #2b536e;padding-top:1em}
+#advertising-choice label {background:none;padding:0;font:inherit;display:inline-flex;align-items:center;gap:.65em;text-align:left}
+#meta-opt {position:static;opacity:1;width:18px;height:18px;flex:none;accent-color:#32e6fb}
