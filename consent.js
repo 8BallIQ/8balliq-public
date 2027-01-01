@@ -5,7 +5,7 @@
   const lifetime = 180 * 86400000;
   const byId = name => document.getElementById(name);
   const choices = byId('choices'), preferences = byId('preferences'), settings = byId('settings');
-  const publicHost = location.origin === 'https://8balliq.com' && ['/', '/index.html', '/features', '/iq-engine', '/pricing'].includes(location.pathname);
+  const publicHost = location.origin === 'https://8balliq.com' && ['/', '/index.html', '/join', '/features', '/iq-engine', '/pricing'].includes(location.pathname);
   let active = false, expiryTimer, available = true;
   function read() {
     try {
@@ -84,7 +84,19 @@
   settings.onclick = () => { show(true); byId('decline').focus(); };
   byId('accept').onclick = () => decide('yes');
   byId('decline').onclick = () => decide('no');
+  window.launchAttribution = () => {
+    if (!active || read()?.value !== 'yes') return {};
+    const params = new URLSearchParams(location.search);
+    let referrer = '';
+    try { referrer = new URL(document.referrer).hostname; } catch {}
+    return {source:params.get('utm_source'), medium:params.get('utm_medium'), campaign:params.get('utm_campaign'),
+      page:location.pathname, device:window.innerWidth<760?'mobile':'desktop', referrer};
+  };
+  window.addEventListener('launch-list-confirmed', () => {
+    if (active && read()?.value === 'yes') gtag('event','waitlist_signup',{send_to:id});
+  });
   const links = new Map([
+    [location.origin+'/join', ['waitlist_click', {}]],
     ['https://link.8balliq.com/join-launch-list', ['waitlist_click', {}]],
     ['https://www.instagram.com/8balliq/', ['social_click', {platform:'instagram'}]],
     ['https://www.facebook.com/8balliq/', ['social_click', {platform:'facebook'}]]

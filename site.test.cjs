@@ -94,3 +94,27 @@ test('Both galleries show the paid dashboard before Achievements', () => {
     assert.ok(html.includes('05 &nbsp; / &nbsp; ACHIEVEMENTS'));
   }
 });
+
+const apiSource=read('launch.cjs');
+const sandbox={module:{exports:{}},require:n=>n==='pg'?{}:n==='google-auth-library'?{OAuth2Client:class {}}:require(n)};
+vm.runInNewContext(apiSource,sandbox);
+const api=sandbox.module.exports;
+test('Names, email, playing level, consent and optional plan',()=>{
+  const record={first:'Test',last:"O'Connor",email:' Test@Example.com ',country:'Australia',level:'Club / league',consent:'yes'};
+  assert.equal(api.parse(record)[0],'test@example.com');
+  assert.equal(api.parse(record)[5],'');
+  assert.equal(api.parse({...record,plan:'Pro'})[5],'Pro');
+  for(const invalid of [{first:''},{last:''},{email:'bad'},{consent:''},{country:'=BAD()'},{level:'x'},{plan:'x'},{website:'bot'}])
+    assert.equal(api.parse({...record,...invalid}),undefined);
+});
+test('Branded direct route, safe origin and authenticated sync',async()=>{
+  assert.ok(read('public.conf').includes('location = /join '));
+  for(const f of ['index.html','pricing.html','features.html','iq-engine.html'])assert.ok(read(f).includes('/join.js'));
+  for(const url of ['/api/launch-list','/api/launch-sync']){
+    let status;
+    await api.handle({url,method:'POST',headers:{'content-type':'application/json',origin:'https://example.com'},setEncoding(){return ['{}']}},{writeHead(s){status=s},end(){}});
+    assert.equal(status,403);
+  }
+  for(let i=0;i<12;i++)assert.ok(api.allow('127.0.0.1'));
+  assert.equal(api.allow('127.0.0.1'),false);
+});
