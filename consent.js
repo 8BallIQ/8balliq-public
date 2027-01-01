@@ -163,9 +163,8 @@
   function syncMeta() {
     const yes = allowed();
     clearTimeout(metaTimer);
-    for (const id of ['meta-opt','launch-meta']) {
-      const control = byId(id);
-      if (!control) continue;
+    const control = byId('meta-opt');
+    if (control) {
       control.checked = yes;
       control.onchange = () => {
         try { localStorage.setItem(metaKey, control.checked ? String(Date.now()+lifetime) : '0'); }

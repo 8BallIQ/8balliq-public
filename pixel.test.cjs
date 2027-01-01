@@ -17,7 +17,8 @@ for(const pathname of ['/','/join','/features','/pricing','/iq-engine']) for(con
     fire('launch-list-ready');
     fire('launch-list-new');
     assert.equal(window.fbq,undefined);
-    const opt=controls['launch-meta'];
+    controls.settings.onclick();
+    const opt=controls['meta-opt'];
     opt.checked=true;opt.onchange();
     if(!live){assert.equal(window.fbq,undefined);return;}
     const events=()=>window.fbq.queue.filter(a=>a[0]==='trackSingle').map(a=>a[2]).join(',');
@@ -37,3 +38,12 @@ for(const pathname of ['/','/join','/features','/pricing','/iq-engine']) for(con
     assert.equal(window.fbq.queue.at(-1)[1],'revoke');
   });
 }
+
+test('Meta Pixel consent is only in Cookie settings',()=>{
+  assert.doesNotMatch(fs.readFileSync('join.js','utf8'),/launch-meta|Meta Pixel/i);
+  for(const page of ['index.html','pricing.html','features.html','iq-engine.html']){
+    const html=fs.readFileSync(page,'utf8');
+    assert.match(html,/id="advertising-choice" hidden>\s*<label><input id="meta-opt"/);
+    assert.equal(html.split('id="meta-opt"').length,2);
+  }
+});
