@@ -4,7 +4,7 @@ const data={day:'2026-12-31',report_date:'31 Dec 2026',history:1,trend:[...Array
  health:[1,1,1,1,0,0,0],breakdown:['ad','level','country','source','plan'].map((k,i)=>({k,v:['ad02','Club','<example>','Instagram','Pro'][i],yesterday:1,week:1,total:1}))};
 test('branded HTML escapes input, counts attributed signups and handles empty cohorts',()=>{
  const html=render(data);
- for(const text of ['&lt;example&gt;','AD02','logo.png','100%','Instagram'])assert.ok(html.includes(text));
+ for(const text of ['&lt;example&gt;','AD02','daily-marketing-v1.png','Hey Dan,','#101f33','#162a42','#d5baff','100%','Instagram'])assert.ok(html.includes(text));
  assert.ok(!html.includes('<example>'));
  assert.ok(render({...data,history:null,trend:Array(14).fill(0),health:[0,null,0,0,0,0,0],breakdown:null}).includes('No website'));
 });
@@ -35,6 +35,7 @@ test('shows scheduled failure and later recovery with a trusted link in both for
   let message;
   const db={query:async()=>({rows:[{data}]})};
   await run(db,async m=>{message=m.report},mock([{...fix,html_url:'https://example.invalid'},check]));
+  assert.doesNotMatch(message.text,/@font-face|@media/);
   for(const part of [message.html,message.text]){
     assert.match(part,/Passed after an earlier failure/);
     assert.match(part,/10:48 AWST failed/);
