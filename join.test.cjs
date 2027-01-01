@@ -3,20 +3,20 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const script = fs.readFileSync('join.js','utf8');
-function mount(pathname, ok) {
+function mount(pathname, ok, code) {
   const events = [], fields = {}, link = {removeAttribute(){},addEventListener(k,f){this[k]=f}};
   const modal = {
     open:false, setAttribute(){}, showModal(){this.open=true}, addEventListener(k,f){this['on'+k]=f},
     close(){this.open=false;this.onclose()},
-    querySelector(s){return fields[s]??={focus(){},reset(){},addEventListener(k,f){this[k]=f}}}
+    querySelector(s){return fields[s]??={options:[],append(o){this.options.push(o)},value:'',focus(){},reset(){},addEventListener(k,f){this[k]=f}}}
   };
   const location={pathname};
   vm.runInNewContext(script,{
     document:{createElement:()=>modal,body:{append(){}},querySelectorAll:()=>[link]},
-    location,history:{replaceState(a,b,p){location.pathname=p}},Intl:{},
+    location,history:{replaceState(a,b,p){location.pathname=p}},Intl,Option:class {constructor(name,value){this.value=value}},
     window:{dispatchEvent:e=>events.push(e.type)},Event,AbortController,setTimeout,clearTimeout,
     FormData:class { *[Symbol.iterator](){yield ['email','sample@example.com']} },
-    fetch:async()=>({ok:true,json:async()=>({ok})})
+    fetch:async url=>({ok:true,json:async()=>url==='/api/launch-country'?{country:code}:{ok}})
   });
   return {fields,link,modal,location,events};
 }
@@ -41,5 +41,14 @@ test('Only an acknowledged submission triggers success',async()=>{
     await fields.form.submit({preventDefault(){}});
     assert.equal(events.length,Number(ok));
     if (!ok) assert.match(fields['[role=alert]'].textContent,/confirm/);
+  }
+});
+test('Country suggestion, fallback and manual override',async()=>{
+  for(const [code,manual,expected] of [['AU','','Australia'],['GB','','United Kingdom'],['ZZ','',''],[null,'',''],['AU','Canada','Canada']]){
+    const field=mount('/join',true,code).fields['[name=country]'];
+    if(manual){field.value=manual;field.change()}
+    await new Promise(setImmediate);
+    assert.equal(field.options.length,249);
+    assert.equal(field.value,expected);
   }
 });

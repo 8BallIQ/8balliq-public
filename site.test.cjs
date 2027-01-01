@@ -96,7 +96,7 @@ test('Both galleries show the paid dashboard before Achievements', () => {
 });
 
 const apiSource=read('launch.cjs');
-const sandbox={module:{exports:{}},require:n=>n==='pg'?{}:n==='google-auth-library'?{OAuth2Client:class {}}:require(n)};
+const sandbox={module:{exports:{}},require:n=>n==='geoip-country'?{lookup:ip=>ip==='8.8.8.8'?{country:'US'}:null}:n==='pg'?{}:n==='google-auth-library'?{OAuth2Client:class {}}:require(n)};
 vm.runInNewContext(apiSource,sandbox);
 const api=sandbox.module.exports;
 test('Names, email, playing level, consent and optional plan',()=>{
@@ -117,4 +117,16 @@ test('Branded direct route, safe origin and authenticated sync',async()=>{
   }
   for(let i=0;i<12;i++)assert.ok(api.allow('127.0.0.1'));
   assert.equal(api.allow('127.0.0.1'),false);
+});
+test('Country response is uncached and excludes raw addresses',async()=>{
+  for(const [chain,country] of [['8.8.8.8','US'],['1.2.3.4, 8.8.8.8, 10.0.0.1','US'],['8.8.8.8, bad, 10.0.0.1',null],['',null]]){
+    await api.handle({url:'/api/launch-country',method:'GET',headers:{'x-forwarded-for':chain}},{
+      writeHead(s,h){assert.equal(s,200);assert.equal(h['Cache-Control'],'no-store')},
+      end(body){assert.deepEqual(JSON.parse(body),{country})}
+    });
+  }
+});
+test('All dropdown choices pass signup validation',()=>{
+  for(const [,country] of read('join.js').matchAll(/\["[A-Z]{2}","([^"]+)"\]/g))
+    assert.ok(api.parse({first:'Test',last:'Test',country,email:'test@example.com',level:'Beginner',consent:'yes'}),country);
 });

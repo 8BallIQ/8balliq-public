@@ -54,10 +54,24 @@ function parse(d){
   }
   return [email,first,last,country,level,plan,JSON.stringify(meta)];
 }
+function clientIP(req){
+  const chain=(req.headers['x-forwarded-for']||'').split(',');
+  const ip=(chain.at(-2)??chain.at(-1)).trim();
+  return isIP(ip)?ip:null;
+}
 async function handle(req,res){
   const reply=(status,data={ok:false})=>{
     res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));
   };
+  if(req.method==='GET' && req.url==='/api/launch-country'){
+    const ip=clientIP(req);
+    let country=null;
+    try {
+      const code=ip && require('geoip-country').lookup(ip)?.country;
+      if(/^[A-Z]{2}$/.test(code)) country=code;
+    } catch { /* Manual selection remains available. */ }
+    return reply(200,{country});
+  }
   if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))return reply(400);
   let body='';for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>4096)return reply(413)}
   let d;try{d=JSON.parse(body)}catch{return reply(400)}
@@ -81,8 +95,7 @@ async function handle(req,res){
     return reply(400);
   }
   if(req.url!=='/api/launch-list'||req.headers.origin!=='https://8balliq.com')return reply(403);
-  const ips=(req.headers['x-forwarded-for']||'').split(',').map(x=>x.trim()).filter(x=>isIP(x));
-  if(!allow(ips.at(-2)||ips.at(-1)||'local'))return reply(429);
+  if(!allow(clientIP(req)||'local'))return reply(429);
   const values=parse(d);
   if(!values)return reply(400);
   const c=await config();
