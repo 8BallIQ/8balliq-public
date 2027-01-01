@@ -1,0 +1,97 @@
+'use strict';
+const http=require('node:http');
+const {isIP}=require('node:net');
+const {Pool}=require('pg');
+const {OAuth2Client}=require('google-auth-library');
+const google=new OAuth2Client();
+const levels=['Beginner','Recreational / social','Club / league','Advanced / open competition','State / regional representative','National / international representative','Professional','Not sure yet'];
+const plans=['','Free','Plus','Pro','PSC Coaching','Not sure yet'];
+let ready;
+async function config(){
+  if (!ready) ready=load().catch(e=>{ready=null;throw e});
+  return ready;
+}
+async function read(url,headers){
+  const res=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(5500)});
+  if(!res.ok) throw Error('config unavailable');
+  return res.json();
+}
+async function load(){
+  const token=await read('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',{'Metadata-Flavor':'Google'});
+  const secret=await read('https://secretmanager.googleapis.com/v1/projects/674191877300/secrets/iq-public-launch-registration/versions/latest:access',{Authorization:'Bearer '+token.access_token});
+  const c=JSON.parse(Buffer.from(secret.payload.data,'base64').toString());
+  if(!c.host.endsWith('.neon.tech')||!c.audience||!c.subject)throw Error('bad config');
+  function db(name){
+    const pool=new Pool({host:c.host,database:'neondb',user:'launch_'+name,password:c[name],ssl:{rejectUnauthorized:true},max:3,connectionTimeoutMillis:11000,idleTimeoutMillis:15000,query_timeout:13000});
+    pool.on('error',()=>console.error('launch pool unavailable'));
+    return pool;
+  }
+  return {signup:db('signup'),sync:db('sync'),aud:c.audience,sub:c.subject};
+}
+const hits=new Map();
+function allow(ip){
+  const now=Date.now();
+  if(hits.size>4000)for(const [key,state] of hits)if(now>=state.end)hits.delete(key);
+  if(hits.size>8000)return false;
+  for(const [key,limit] of [['all',180],[ip,12]]){
+    let state=hits.get(key);
+    if(!state||state.end<=now){state={n:0,end:now+60000};hits.set(key,state)}
+    if(++state.n>limit)return false;
+  }
+  return true;
+}
+function parse(d){
+  const clean=v=>typeof v==='string'?v.normalize('NFC').trim():'';
+  const email=clean(d.email).toLowerCase(), first=clean(d.first),last=clean(d.last),country=clean(d.country),level=clean(d.level),plan=clean(d.plan);
+  const name=/^\p{L}[\p{L}\p{M} '\u2019.\u002d]{0,59}$/u;
+  if(d.website||d.consent!=='yes'||!name.test(first)||!name.test(last)||!levels.includes(level)||!plans.includes(plan))return;
+  if(!/^\p{L}[\p{L}\p{M} ,()&.\u2019'\u002d]{1,69}$/u.test(country))return;
+  if(email.length>254||!/^([a-z0-9][a-z0-9.%_+'-]{0,63})@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email)||email.includes('..')||email.includes('.@'))return;
+  const meta={};
+  for(const k of ['source','medium','campaign','device','page','referrer']){
+    const val=clean(d.meta?.[k]);
+    if(/^[a-z0-9 ./_-]{1,80}$/i.test(val))meta[k]=val;
+  }
+  return [email,first,last,country,level,plan,JSON.stringify(meta)];
+}
+async function handle(req,res){
+  const reply=(status,data={ok:false})=>{
+    res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));
+  };
+  if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))return reply(400);
+  let body='';for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>4096)return reply(413)}
+  let d;try{d=JSON.parse(body)}catch{return reply(400)}
+  if(!d||Array.isArray(d)||typeof d!=='object')return reply(400);
+  if(req.url==='/api/launch-sync'){
+    const auth=req.headers.authorization||'';
+    if(!/^Bearer [A-Za-z0-9._-]{120,4000}$/.test(auth))return reply(403);
+    const c=await config();
+    try {
+      const ticket=await google.verifyIdToken({idToken:auth.slice(7),audience:c.aud});
+      if(ticket.getPayload().sub!==c.sub)return reply(403);
+    }catch{return reply(403)}
+    if(d.action==='pending'){
+      const result=await c.sync.query('select * from launch.pending()');
+      return reply(200,{rows:result.rows});
+    }
+    if(d.action==='ack'&&Array.isArray(d.ids)&&d.ids.length<=20&&d.ids.every(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x))){
+      await c.sync.query('select launch.ack($1::uuid[])',[d.ids]);
+      return reply(200,{ok:true});
+    }
+    return reply(400);
+  }
+  if(req.url!=='/api/launch-list'||req.headers.origin!=='https://8balliq.com')return reply(403);
+  const ips=(req.headers['x-forwarded-for']||'').split(',').map(x=>x.trim()).filter(x=>isIP(x));
+  if(!allow(ips.at(-2)||ips.at(-1)||'local'))return reply(429);
+  const values=parse(d);
+  if(!values)return reply(400);
+  const c=await config();
+  const result=await c.signup.query('select launch.register($1,$2,$3,$4,$5,$6,$7::jsonb) as ok',values);
+  if(result.rows[0]?.ok!==true)throw Error('registration');
+  return reply(200,{ok:true});
+}
+if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
+  console.error('Launch operation failed',/^[A-Z0-9_]{1,25}$/.test(e.code||'')?e.code:'unavailable');
+  if(!res.headersSent)res.writeHead(503,{'Cache-Control':'no-store'});res.end();
+})).listen(9090,'127.0.0.1');
+module.exports={parse,allow,handle};
