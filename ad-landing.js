@@ -28,7 +28,8 @@ function draw(i){
 }
 
 $('#zoom button').onclick=()=>dialog.close()
-draw(Math.max(0,tags.indexOf(tag)))
+const shared=['/progress','/tennis','/iq','/breakrun'].indexOf(location.pathname.replace(/\/$/,''))
+draw(shared>=0 ? shared : Math.max(0,tags.indexOf(tag)))
 document.querySelectorAll('a[href="#join"]').forEach(a=>a.onclick=e=>{
   e.preventDefault()
   $('#join').scrollIntoView({block:'start'})

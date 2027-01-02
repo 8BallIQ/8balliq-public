@@ -37,7 +37,7 @@
       <div class="channels"><a href="https://www.facebook.com/8balliq/" target="_blank" rel="noopener">Facebook ↗</a><a href="https://www.instagram.com/8balliq/" target="_blank" rel="noopener">Instagram ↗</a></div>
       <button type="button" class="primary">Explore 8-Ball IQ</button>
     </div>`;
-  const landing = location.pathname === '/join' && document.querySelector?.('main > #join.card');
+  const landing = document.querySelector?.('main > #join.card');
   if (landing) {
     modal.querySelector('.close').remove();
     modal.querySelector('img').remove();

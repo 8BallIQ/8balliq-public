@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs')
+const read=file=>fs.readFileSync(file,'utf8')
+test('direct shares have no analytics, pixel, paid attribution or funnel handlers',()=>{
+ const shared=read('shared-landing.html')
+ assert.deepEqual([...shared.matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]),['/ad-landing.js','/join.js'])
+ assert.doesNotMatch(shared,/consent\.js|fbq\(|gtag\(|launchAttribution|launchFormToken/)
+ assert.match(read('ad-landing.html'),/consent\.js/)
+ assert.match(read('public.conf'),/try_files \/shared-landing.html =404/)
+ assert.match(read('Dockerfile'),/COPY shared-landing.html/)
+})
