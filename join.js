@@ -24,10 +24,6 @@
           <option>Advanced / open competition</option><option>State / regional representative</option>
           <option>National / international representative</option><option>Professional</option><option>Not sure yet</option>
         </select></label>
-        <label>Plan interest (optional)<select name="plan">
-          <option value="">Choose a plan if you have one in mind</option>
-          <option>Free</option><option>Plus</option><option>Pro</option><option>PSC Coaching</option><option>Not sure yet</option>
-        </select></label>
         <div class="trap" aria-hidden="true"><label>Leave blank<input tabindex="-1" autocomplete="off" name="website"></label></div>
         <label class="agree"><input type="checkbox" name="consent" value="yes" required><span>I agree to receive 8-Ball IQ launch emails and previews. I can unsubscribe at any time.</span></label>
         <div id="campaign-choice" hidden><label class="agree"><input id="launch-campaign" type="checkbox"><span>Include the campaign and ad that brought me here with my registration (optional)</span></label></div>
@@ -328,7 +324,7 @@
     });
   });
   function started(event) {
-    if (event.isTrusted && ['first','last','email','country','level','plan'].includes(event.target.name))
+    if (event.isTrusted && ['first','last','email','country','level'].includes(event.target.name))
       window.dispatchEvent(new Event('launch-list-start'));
   }
   form.addEventListener('input',started);

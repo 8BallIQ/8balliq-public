@@ -61,3 +61,10 @@ test('only a confirmed new registration counts as a Meta lead',async()=>{
     assert.equal(events.filter(x=>x==='launch-list-new').length,Number(created===true));
   }
 });
+
+test('the shared signup form never asks for a subscription plan',()=>{
+  const {modal}=mount('/join');
+  assert.doesNotMatch(modal.innerHTML,/plan interest|name="plan"|choose a plan/i);
+  for(const field of ['first','last','email','country','level','consent'])assert.ok(modal.innerHTML.includes('name="'+field+'"'));
+  for(const file of ['index.html','pricing.html','features.html','iq-engine.html'])assert.ok(fs.readFileSync(file,'utf8').includes('/join.js?v=7'));
+});
