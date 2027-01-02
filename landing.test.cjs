@@ -1,5 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm')
 const read=p=>fs.readFileSync(p,'utf8')
+test('inline landing form opens without taking focus from the headline',()=>{
+ assert.match(read('join.js'),/modal\.setAttribute\('open',''\)/)
+ assert.doesNotMatch(read('join.js'),/modal\.show\(\)/)
+})
 const env={module:{exports:{}},require:n=>n==='pg'?{}:n==='google-auth-library'?{OAuth2Client:class{}}:require(n)}
 vm.runInNewContext(read('launch.cjs'),env)
 const {parse,register}=env.module.exports

@@ -380,7 +380,8 @@
   });
   window.dispatchEvent(new Event('launch-list-ready'));
   if (landing) {
-    modal.show();
+    // Inline registration must not scroll past the ad headline on small screens.
+    modal.setAttribute('open','');
     window.dispatchEvent(new Event('launch-list-open'));
     suggestCountry();
   } else if(direct) show();
