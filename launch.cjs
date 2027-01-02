@@ -28,8 +28,8 @@ async function load(){
   }
   return {signup:db('signup'),sync:db('sync'),aud:c.audience,sub:c.subject};
 }
-const hits=new Map();
-function allow(ip){
+const signupHits=new Map(), formHits=new Map();
+function allow(ip,hits=signupHits){
   const now=Date.now();
   if(hits.size>4000)for(const [key,state] of hits)if(now>=state.end)hits.delete(key);
   if(hits.size>8000)return false;
@@ -102,6 +102,16 @@ async function register(pool,values,send=sendWelcome,onNew){
   if(ticket)await Promise.all([deliver(pool,ticket,values[0],send,values[1]),onNew?.(ticket)]);
   return Boolean(ticket);
 }
+function validVisit(v){
+  return typeof v?.id==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v.id)
+    && ['AD01','AD02','AD03','AD04','Other','Untagged'].includes(v.ad);
+}
+async function recordVisit(pool,v,stage){
+  if(!validVisit(v))return;
+  try {
+    await pool.query({text:'select launch.record_form_visit($1::uuid,$2::text,$3::int)',values:[v.id,v.ad,stage],query_timeout:1200});
+  } catch { console.error('Form measurement unavailable'); }
+}
 async function handle(req,res){
   const reply=(status,data={ok:false})=>{
     res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));
@@ -119,6 +129,13 @@ async function handle(req,res){
   let body='';for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>4096)return reply(413)}
   let d;try{d=JSON.parse(body)}catch{return reply(400)}
   if(!d||Array.isArray(d)||typeof d!=='object')return reply(400);
+  if(req.url==='/api/launch-funnel'){
+    if(req.headers.origin!=='https://8balliq.com')return reply(403);
+    if(!validVisit(d)||![1,2].includes(d.stage)||Object.keys(d).length!==3)return reply(400);
+    if(!allow(clientIP(req)||'local',formHits))return reply(429);
+    await recordVisit((await config()).signup,d,d.stage);
+    return reply(200,{ok:true});
+  }
   if(req.url==='/api/launch-sync'){
     const auth=req.headers.authorization||'';
     if(!/^Bearer [A-Za-z0-9._-]{120,4000}$/.test(auth))return reply(403);
@@ -150,6 +167,8 @@ async function handle(req,res){
   if(!values)return reply(400);
   const c=await config();
   const created=await register(c.signup,values,sendWelcome,id=>notifyOwner(c.sync,id));
+  // Only the registration result can advance a visit to repeat (3) or new (4).
+  if(!/^qa_/i.test(d.meta?.campaign||''))await recordVisit(c.signup,d.funnel,created?4:3);
   return reply(200,{ok:true,created});
 }
 if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
@@ -161,4 +180,4 @@ if(require.main===module)http.createServer((req,res)=>handle(req,res).catch(e=>{
   nginx.once('exit',code=>process.exit(code??1));
   process.once('SIGTERM',()=>nginx.kill('SIGQUIT'));
 });
-module.exports={parse,allow,handle,register,sendWelcome,notifyOwner};
+module.exports={validVisit,recordVisit,parse,allow,handle,register,sendWelcome,notifyOwner};

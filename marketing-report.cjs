@@ -9,11 +9,27 @@ const navy=paint('#101f33'),card=paint('#162a42')
 const title=s=>`</div><div class="panel" style="${card}margin:22px 0 0;padding:23px;border:1px solid #2a415a;border-radius:17px"><h2 style="margin:0 0 14px;font:700 20px/1.3 ${font};color:#58eaff">${s}</h2>`
 const cell=s=>s==='AD03 · IQ Engine'?'<span>AD03 · </span><span style="white-space:nowrap;color:#d5baff;font-weight:700;letter-spacing:.015em"><span aria-hidden="true" style="color:#f4deff;font:1.2em/1 Arial">ϟ</span> IQ Engine</span>':esc(s)
 const table=(head,body)=>`<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font:14px/1.4 ${font};color:#eff7ff">${[head,...body].map((a,i)=>`<tr>${a.map((s,j)=>`<td align="${j?'right':'left'}" style="padding:9px 3px;border-bottom:1px solid #304962;${i?'':'color:#b6c9dd;font-weight:bold'}">${cell(s)}</td>`).join('')}</tr>`).join('')}</table>`,stats=(k,v,label=v)=>[label,...['yesterday','week','total'].map(m=>num(k,v,m))],metric=(v,l)=>`<td width="33%" style="${card}border-radius:12px;padding:15px 3px;text-align:center;color:#cbe2f2;font:13px ${font}"><b style="font-size:27px;color:#58eaff">${v}</b><br>${l}</td>`,top=group('level')[0],leaders=ads.filter(a=>num('ad',a,'week')>0&&num('ad',a,'week')===Math.max(...ads.map(b=>num('ad',b,'week')))),adCount=sum(ads.map(a=>num('ad',a))),high=Math.max(...t,1)
+// One row per consented form visit, grouped by the Perth day it opened.
+function funnel(){
+ if(!Array.isArray(r.funnel)) return '<p>Form tracking data unavailable for this day.</p>'
+ const keys=['views','starts','abandoned','repeats','signups']
+ const totals=keys.map(k=>sum(r.funnel.map(x=>x[k])))
+ const [views,starts,abandoned,repeats,signups]=totals
+ const line=(ad,a)=>[ad,...a,a[0]?pct(a[4],a[0]):'N/A']
+ const list=['AD01','AD02','AD03','AD04','Other','Untagged'].map(ad=>{
+   const row=r.funnel.find(x=>x.ad===ad)
+   return line(ad,keys.map(k=>Number(row?.[k]||0)))
+ })
+ const intro=views?`<b style="color:#eff7ff">${views} opened · ${starts} started · ${signups} new</b><br>${views-starts} left before starting. ${abandoned} started without finishing. ${repeats} completed with an existing email.`:'No measured visits for this day.'
+ return `<p>${intro}</p>`+
+   table(['Ad','Open','Start','Left','Repeat','New','Rate'],[...list,line('All',totals)]).replace('font:14px','font:13px').replace('width="100%"','class="funnel" width="100%"')+
+   '<p style="font-size:13px;margin-bottom:0">Left counts starts without a completed submission. Rate is new signups divided by opens. Each visit counts once per tab and ad for up to 30 minutes, on the Perth day it opened. Only visits with analytics enabled are included. Registration totals below include all sources.</p>'
+}
 let running=total-sum(t)
 const chart=t.map((n,i)=>{if(14-i>r.history)return '';running+=n;const dt=new Date(r.day+'T00:00:00Z');dt.setUTCDate(dt.getUTCDate()+i-13);return `<tr><td style="padding:2px 5px">${dt.toLocaleDateString('en-AU',{day:'numeric',month:'short',timeZone:'UTC'})}</td><td width="38%">${n?`<table width="${Math.round(100*n/high)||1}%" cellpadding="0" cellspacing="0"><tr><td bgcolor="#49def7" height="9" style="font-size:1px">&nbsp;</td></tr></table>`:''}</td><td align="right">${n}</td><td align="right">${running}</td></tr>`}).join('')
 return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daily marketing report</title>
 <style>@font-face{font-family:'DM Sans';font-weight:400;src:url(https://8balliq.com/400.ttf)}@font-face{font-family:'DM Sans';font-weight:700;src:url(https://8balliq.com/700.ttf)}
-@media(max-width:520px){.main{padding:20px 12px!important}.panel{padding:15px 10px!important}.panel td,.panel th{font-size:12px!important}.metrics td{font-size:11px!important}}</style></head>
+@media(max-width:520px){.main{padding:20px 12px!important}.panel{padding:15px 10px!important}.panel td,.panel th{font-size:12px!important}.metrics td{font-size:11px!important}}@media(max-width:520px){.panel .funnel td{font-size:11px!important;padding:8px 1px!important}.panel .funnel td:first-child{overflow-wrap:anywhere;max-width:52px}}</style></head>
 <body style="margin:0;background:#e9eff4"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:14px 6px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#101f33" style="max-width:660px;table-layout:fixed;border-radius:14px;${navy}"><tr><td><img width="660" style="display:block;width:100%;height:auto;border-radius:14px 14px 0 0;color:#58eaff" alt="8-Ball IQ | Daily marketing report" src="https://8balliq.com/daily-marketing-v1.png"></td></tr>
 <tr><td class="main" align="left" bgcolor="#101f33" style="${navy}padding:32px 38px;border-radius:0 0 14px 14px;font:16px/1.5 ${font};color:#b6c9dd">
@@ -21,6 +37,7 @@ return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name
 <p style="margin:0 0 16px">Launch list through ${date} &nbsp; | &nbsp; Perth, AWST</p>
 <table class="metrics" width="100%" cellspacing="4" style="table-layout:fixed"><tr>${metric(y,'New yesterday')}${metric(w,'Last 7 days')}${metric(total,'Launch list')}</tr></table>
 <p>${y} new ${y===1?'registration':'registrations'} yesterday${total>y?' ('+pct(y,total-y)+' list growth)':''}. ${r.history>=7?'Seven-day average of '+(w/7).toFixed(1)+' per day.':'Seven-day average pending a full week.'} ${r.history>=14?'Previous 7 days, '+prev+' signups'+(prev?' ('+(w>=prev?'+':'')+Math.round(100*(w-prev)/prev)+'%).':'.'):'Weekly comparison needs 14 days of history.'}</p>
+${title('Signup funnel')}${funnel()}
 ${title('01 &nbsp; Advertising')}${table(['Registration source','Day','7 days','Total'],[...ads.map((a,i)=>stats('ad',a,names[i])),...['Other tag','No ad tag','Original form'].map(a=>stats('ad',a))])}
 <p>${web?adCount+' of '+web+' website registrations matched AD01 to AD04.':'No website registrations yet.'} ${num('ad','Original form')} original form entries predate ad tracking.</p>
 ${table(['Website platform','Day','7 days','Total'],['Facebook','Instagram','Other','Unknown'].map(v=>stats('source',v)))}
@@ -39,7 +56,7 @@ ${title('What to watch')}${pending?'Check the outstanding email records. ':''}${
 <p style="text-align:center;font-size:13px;margin:26px 0 0;color:#97b2c9"><b style="color:#eff7ff;letter-spacing:1px">8-BALL <span style="color:#58eaff">IQ</span></b><br>Neon launch list through ${date} &nbsp; | &nbsp; AWST</p></td></tr></table></td></tr></table></body></html>`};
 
 async function run(pool,send,request) {
-  const {rows:[{data}]}=await pool.query('select launch.daily_marketing() as data');
+  const {rows:[{data}]}=await pool.query('select launch.daily_marketing_funnel() as data');
   if(!data)return false;
   const seo=await readSEO(data.day,request);
   const html=render(data,seo);

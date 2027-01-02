@@ -311,7 +311,7 @@
     } catch { /* No suggestion needed to join. */ }
   }
   const direct = location.pathname === '/join';
-  const show = () => { if (!modal.open) { modal.showModal(); window.dispatchEvent(new Event('launch-list-open')); } title.focus(); suggestCountry(); };
+  const show = () => { if (!modal.open) { modal.showModal(); if (!find('.entry').hidden) window.dispatchEvent(new Event('launch-list-open')); } title.focus(); suggestCountry(); };
   const close = () => modal.close();
   find('.close').onclick = find('.success button').onclick = close;
   modal.addEventListener('close', () => {
@@ -327,6 +327,12 @@
       show();
     });
   });
+  function started(event) {
+    if (event.isTrusted && ['first','last','email','country','level','plan'].includes(event.target.name))
+      window.dispatchEvent(new Event('launch-list-start'));
+  }
+  form.addEventListener('input',started);
+  form.addEventListener('change',started);
   form.addEventListener('submit', async event=>{
     event.preventDefault();
     if(button.disabled) return;
@@ -338,6 +344,7 @@
     try {
       const data = Object.fromEntries(new FormData(form));
       if (window.launchAttribution) data.meta = window.launchAttribution();
+      if (window.launchFormToken) data.funnel = window.launchFormToken();
       const res = await fetch(form.action,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(data),signal:controller.signal,credentials:'omit',referrerPolicy:'origin'});
       if (res.status===429) {error.textContent='Please wait a few minutes before trying again.';return;}

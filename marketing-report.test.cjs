@@ -10,7 +10,7 @@ test('branded HTML escapes input, counts attributed signups and handles empty co
 });
 test('acknowledge only after acceptance and skip repeat sends',async()=>{
  let accepted=false,count=0;
- const db={async query(q){if(q.includes('daily_marketing'))return {rows:[{data:accepted?null:data}]};accepted=true;}};
+ const db={async query(q){if(q.includes('daily_marketing_funnel'))return {rows:[{data:accepted?null:data}]};accepted=true;}};
  await assert.rejects(run(db,async()=>{throw Error('retry')},mock([])));
  assert.equal(accepted,false);
  const send=async m=>{assert.equal(m.mode,'marketing');assert.ok(m.report.text.includes('31 Dec'));count++};
@@ -64,4 +64,15 @@ test('GitHub errors and partial results never suppress email or claim a pass',as
     },request);
     assert.equal(sent,1);
   }
+});
+
+test('form visits separate repeats and unfinished starts and show rates by ad',()=>{
+ const funnel=[{ad:'AD01',views:10,starts:6,abandoned:3,repeats:1,signups:2},{ad:'Untagged',views:2,starts:1,abandoned:0,repeats:0,signups:1}];
+ const html=render({...data,funnel});
+ assert.ok(html.includes('12 opened · 7 started · 3 new'));
+ assert.ok(html.includes('5 left before starting. 3 started without finishing. 1 completed'));
+ assert.ok(html.includes('>25%</td>')&&html.includes('>20%</td>'));
+ assert.ok(render({...data,funnel:[]}).includes('No measured visits'));
+ assert.ok(render(data).includes('tracking data unavailable'));
+ assert.ok(!html.includes('NaN'));
 });

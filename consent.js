@@ -15,7 +15,42 @@
     return null;
   }
   const visitKey = '8biq.visit.v1';
+  // One short-lived visit per tab and ad. Never read field values here.
+  const funnelKey = '8biq.form.v1';
+  let current;
+  function forgetForm() {
+    current = null;
+    try { sessionStorage.removeItem(funnelKey); } catch {}
+  }
+  function formEvent(stage) {
+    try {
+      const choice = read();
+      if (!publicHost || !active || choice?.value !== 'yes' || !byId('launch')?.open || byId('launch').querySelector('.entry')?.hidden) return;
+      const tag = window.launchAttribution()?.content?.toLowerCase();
+      const index = ['ad01_getting_better','ad02_tennis','ad03_iq_engine','ad04_break_run'].indexOf(tag);
+      const ad = index >= 0 ? 'AD0'+(index+1) : tag ? 'Other' : 'Untagged';
+      let v = current;
+      try { v = JSON.parse(sessionStorage.getItem(funnelKey)) || v; } catch {}
+      if (!v || v.until <= Date.now() || v.choice !== choice.until || v.ad !== ad) {
+        if (stage === 3) return;
+        v = {id:crypto.randomUUID(), ad, until:Date.now()+1800000, choice:choice.until, stage:0};
+      }
+      const event = {id:v.id,ad};
+      if (stage === 3) return event;
+      if (stage <= v.stage) return;
+      v.stage = stage;
+      current = v;
+      try { sessionStorage.setItem(funnelKey,JSON.stringify(v)); } catch {}
+      fetch('/api/launch-funnel',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+        headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({...event,stage})}).catch(()=>{});
+    } catch { /* Measurement never blocks registration. */ }
+  }
+  window.launchFormToken = () => formEvent(3);
+  window.addEventListener('launch-list-open',()=>formEvent(1));
+  window.addEventListener('launch-list-start',()=>formEvent(2));
+  window.addEventListener('launch-list-confirmed',forgetForm);
   function clearAnalytics() {
+    forgetForm();
     try { sessionStorage.removeItem(visitKey); } catch {}
     if (!publicHost) return;
     for (const cookie of document.cookie.split(';')) {
@@ -31,6 +66,7 @@
     if (active || !publicHost) return;
     active = true;
     rememberVisit();
+    formEvent(1);
     window['ga-disable-' + id] = false;
     window.dataLayer = window.dataLayer || [];
     gtag('consent', 'default', {analytics_storage:'granted', ad_storage:'denied',
