@@ -35,6 +35,8 @@ const view=params.get('view')?.toLowerCase()
 const organic=location.pathname==='/join' && document.body.dataset.share==='true' && views.includes(view)
 if(organic){
   // Never inherit another visit's ad, token or pixel. Use the website's existing consent preference.
+  const psc=view==='iq' && params.get('utm_source')==='shared' && params.get('utm_medium')==='organic' &&
+    params.get('utm_campaign')==='prelaunch' && params.get('utm_term')==='psc_self_service_01'
   const choice=()=>{
     try{
       const saved=JSON.parse(localStorage.getItem('8biq.analytics.v1'))
@@ -53,7 +55,7 @@ if(organic){
   window.launchAttribution=()=>{
     const saved=choice()
     if(saved==='no'||(!saved&&!$('#launch-campaign')?.checked))return {}
-    return {source:'shared',medium:'organic',campaign:'prelaunch',content:'organic_'+view,page:'/join',device:window.innerWidth<760?'mobile':'desktop'}
+    return {source:'shared',medium:'organic',campaign:'prelaunch',content:'organic_'+view,...(psc?{term:'psc_self_service_01'}:{}),page:'/join',device:window.innerWidth<760?'mobile':'desktop'}
   }
 }
 draw(organic ? views.indexOf(view) : shared>=0 ? shared : Math.max(0,tags.indexOf(tag)))

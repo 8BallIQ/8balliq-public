@@ -42,6 +42,9 @@ return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name
 ${title('Signup funnel')}${funnel()}
 ${title('Organic shares')}${table(['Landing page','Day','7 days','Total'],[...organicViews.map((v,i)=>stats('ad',v,organicNames[i])),stats('source','Organic shares','All organic shares')])}
 <p>These signups come from shared prelaunch links where the player allowed attribution. They count towards the launch list and are excluded from the paid ad funnel.</p>
+${title('Pool Shark Coaching email')}
+${table(['Campaign','Day','7 days','Total'],[stats('psc','psc_self_service_01','Self-service 01')])}
+<p>New registrations through the PSC email link with attribution enabled. Already included in IQ Engine organic shares. Forwarded links count too.</p>
 ${title('01 &nbsp; Advertising')}${table(['Registration source','Day','7 days','Total'],[...ads.map((a,i)=>stats('ad',a,names[i])),...['Other tag','No ad tag','Original form'].map(a=>stats('ad',a))])}
 <p>${web?adCount+' of '+web+' website registrations matched AD01 to AD04.':'No website registrations yet.'} ${num('ad','Original form')} original form entries predate ad tracking.</p>
 ${table(['Website platform','Day','7 days','Total'],['Facebook','Instagram','Organic shares','Other','Unknown'].map(v=>stats('source',v)))}

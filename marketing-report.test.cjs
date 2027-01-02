@@ -85,3 +85,12 @@ test('organic links count separately from paid signups',()=>{
  assert.match(html,/Progress<\/td>[^]*?>1<\/td>/)
  assert.match(html,/No signups matched the four ads/)
 })
+
+test('PSC email signups are a subset of IQ organic shares, counted once',()=>{
+ const breakdown=data.breakdown.map(row=>({...row,v:row.k==='ad'?'organic_iq':row.k==='source'?'Organic shares':row.v}))
+ breakdown.push({k:'psc',v:'psc_self_service_01',yesterday:1,week:1,total:1})
+ const html=render({...data,breakdown})
+ assert.match(html,/Self-service 01<\/td>[^]*?>1<\/td>/)
+ assert.match(html,/0 of 1 website registrations matched AD01 to AD04/)
+ assert.match(html,/No signups matched the four ads/)
+})
