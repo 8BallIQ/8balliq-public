@@ -3,6 +3,8 @@ const {readSEO}=require('./seo-result.cjs');
 const render = (r,seo)=>{
 const rows=r.breakdown||[],group=k=>rows.filter(x=>x.k===k),num=(k,v,m='total')=>+(group(k).find(x=>x.v===v)?.[m]||0),sum=a=>a.reduce((x,y)=>x+Number(y),0),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),t=r.trend.map(Number),y=t[13],w=sum(t.slice(7)),prev=sum(t.slice(0,7)),total=sum(group('ad').map(x=>x.total)),[web,,wel,alerts,retries,missing,pending]=r.health,pct=(a,b)=>b?Math.round(100*a/b)+'%':'N/A',ads=['ad01','ad02','ad03','ad04'],names=['AD01 · Getting Better','AD02 · Tennis Challenge','AD03 · IQ Engine','AD04 · Break & Run'],paid=sum(['Plus','Pro','PSC Coaching'].map(p=>num('plan',p))),answers=total-num('plan','Unspecified'),peak=group('hour').filter(x=>x.total===group('hour')[0].total),date=r.report_date
 if(w>total||web+num('ad','Original form')!==total||t.length!==14)throw Error('Check report totals')
+const organicViews=['organic_progress','organic_tennis','organic_iq','organic_breakrun']
+const organicNames=['Progress','Tennis Level 4','IQ Engine','Break & Run']
 const font="'DM Sans',Arial,sans-serif"
 const paint=c=>'background-color:'+c+';box-shadow:inset 0 0 0 3000px '+c+';'
 const navy=paint('#101f33'),card=paint('#162a42')
@@ -38,9 +40,11 @@ return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name
 <table class="metrics" width="100%" cellspacing="4" style="table-layout:fixed"><tr>${metric(y,'New yesterday')}${metric(w,'Last 7 days')}${metric(total,'Launch list')}</tr></table>
 <p>${y} new ${y===1?'registration':'registrations'} yesterday${total>y?' ('+pct(y,total-y)+' list growth)':''}. ${r.history>=7?'Seven-day average of '+(w/7).toFixed(1)+' per day.':'Seven-day average pending a full week.'} ${r.history>=14?'Previous 7 days, '+prev+' signups'+(prev?' ('+(w>=prev?'+':'')+Math.round(100*(w-prev)/prev)+'%).':'.'):'Weekly comparison needs 14 days of history.'}</p>
 ${title('Signup funnel')}${funnel()}
+${title('Organic shares')}${table(['Landing page','Day','7 days','Total'],[...organicViews.map((v,i)=>stats('ad',v,organicNames[i])),stats('source','Organic shares','All organic shares')])}
+<p>These signups come from shared prelaunch links where the player allowed attribution. They count towards the launch list and are excluded from the paid ad funnel.</p>
 ${title('01 &nbsp; Advertising')}${table(['Registration source','Day','7 days','Total'],[...ads.map((a,i)=>stats('ad',a,names[i])),...['Other tag','No ad tag','Original form'].map(a=>stats('ad',a))])}
 <p>${web?adCount+' of '+web+' website registrations matched AD01 to AD04.':'No website registrations yet.'} ${num('ad','Original form')} original form entries predate ad tracking.</p>
-${table(['Website platform','Day','7 days','Total'],['Facebook','Instagram','Other','Unknown'].map(v=>stats('source',v)))}
+${table(['Website platform','Day','7 days','Total'],['Facebook','Instagram','Organic shares','Other','Unknown'].map(v=>stats('source',v)))}
 <p style="font-size:13px">Attribution depends on consent and link tags. Platform and ad counts describe the same registrations.</p>
 ${title('02 &nbsp; Audience')}${['country','level','plan'].map((k,i)=>table([['Top countries','Playing level','Plan interest'][i],'Total','Share'],group(k).slice(0,10).map(x=>[x.v,x.total,pct(x.total,total)]))+'<br>').join('')}
 ${answers?paid+' of '+answers+' respondents ('+pct(paid,answers)+') chose a paid option.':'No plan responses yet. The original form did not ask about plans.'}

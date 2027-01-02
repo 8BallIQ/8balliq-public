@@ -76,3 +76,12 @@ test('form visits separate repeats and unfinished starts and show rates by ad',(
  assert.ok(render(data).includes('tracking data unavailable'));
  assert.ok(!html.includes('NaN'));
 });
+
+test('organic links count separately from paid signups',()=>{
+ const breakdown=data.breakdown.map(row=>({...row,v:row.k==='ad'?'organic_progress':row.k==='source'?'Organic shares':row.v}))
+ const html=render({...data,breakdown})
+ assert.match(html,/All organic shares/)
+ assert.match(html,/0 of 1 website registrations matched AD01 to AD04/)
+ assert.match(html,/Progress<\/td>[^]*?>1<\/td>/)
+ assert.match(html,/No signups matched the four ads/)
+})

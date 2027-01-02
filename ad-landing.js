@@ -29,7 +29,34 @@ function draw(i){
 
 $('#zoom button').onclick=()=>dialog.close()
 const shared=['/progress','/tennis','/iq','/breakrun'].indexOf(location.pathname.replace(/\/$/,''))
-draw(shared>=0 ? shared : Math.max(0,tags.indexOf(tag)))
+const views=['progress','tennis','iq','breakrun']
+const params=new URLSearchParams(location.search)
+const view=params.get('view')?.toLowerCase()
+const organic=location.pathname==='/join' && document.body.dataset.share==='true' && views.includes(view)
+if(organic){
+  // Never inherit another visit's ad, token or pixel. Use the website's existing consent preference.
+  const choice=()=>{
+    try{
+      const saved=JSON.parse(localStorage.getItem('8biq.analytics.v1'))
+      return saved?.until>Date.now() && ['yes','no'].includes(saved.value) ? saved.value : null
+    }catch{return null}
+  }
+  const syncChoice=()=>{
+    const box=$('#campaign-choice')
+    if(!box)return
+    box.hidden=!!choice()
+    box.querySelector('span').textContent='Include the shared link and page I used with my registration (optional).'
+  }
+  window.addEventListener('launch-list-ready',syncChoice)
+  window.addEventListener('storage',syncChoice)
+  window.addEventListener('pageshow',syncChoice)
+  window.launchAttribution=()=>{
+    const saved=choice()
+    if(saved==='no'||(!saved&&!$('#launch-campaign')?.checked))return {}
+    return {source:'shared',medium:'organic',campaign:'prelaunch',content:'organic_'+view,page:'/join',device:window.innerWidth<760?'mobile':'desktop'}
+  }
+}
+draw(organic ? views.indexOf(view) : shared>=0 ? shared : Math.max(0,tags.indexOf(tag)))
 document.querySelectorAll('a[href="#join"]').forEach(a=>a.onclick=e=>{
   e.preventDefault()
   $('#join').scrollIntoView({block:'start'})
