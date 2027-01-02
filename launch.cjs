@@ -44,7 +44,8 @@ function parse(d){
   const clean=v=>typeof v==='string'?v.normalize('NFC').trim():'';
   const email=clean(d.email).toLowerCase(), first=clean(d.first),last=clean(d.last),country=clean(d.country),level=clean(d.level),plan=clean(d.plan);
   const name=/^\p{L}[\p{L}\p{M} '\u2019.\u002d]{0,59}$/u;
-  if(d.website||d.consent!=='yes'||!name.test(first)||!name.test(last)||!levels.includes(level)||!plans.includes(plan))return;
+  const short=d.formVariant==='ad-landing';
+  if(d.website||d.consent!=='yes'||!name.test(first)||((!short||last)&&!name.test(last))||((!short||level)&&!levels.includes(level))||!plans.includes(plan))return;
   if(!/^\p{L}[\p{L}\p{M} ,()&.\u2019'\u002d]{1,69}$/u.test(country))return;
   if(email.length>254||!/^([a-z0-9][a-z0-9.%_+'-]{0,63})@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(email)||email.includes('..')||email.includes('.@'))return;
   const meta={};
@@ -52,7 +53,7 @@ function parse(d){
     const val=clean(d.meta?.[k]);
     if(/^[a-z0-9 ./_-]{1,80}$/i.test(val))meta[k]=val;
   }
-  return [email,first,last,country,level,plan,JSON.stringify(meta)];
+  return [email,first,last||null,country,level||'Not specified',plan,JSON.stringify(meta)];
 }
 function clientIP(req){
   const chain=(req.headers['x-forwarded-for']||'').split(',');
@@ -87,6 +88,7 @@ async function notifyOwner(pool,ticket,send=sendMail){
     const {rows}=await pool.query({text:'select * from launch.claim_owner_attributed($1::uuid)',values:[ticket],query_timeout:2200});
     if(!rows.length)return null;
     const person=rows[0];
+    if(person.last_name===null)person.last_name='';
     await send({mode:'owner',person});
     await pool.query({text:'select launch.owner_accepted($1::uuid)',values:[person.id],query_timeout:2200});
     return true;

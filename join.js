@@ -37,7 +37,19 @@
       <div class="channels"><a href="https://www.facebook.com/8balliq/" target="_blank" rel="noopener">Facebook ↗</a><a href="https://www.instagram.com/8balliq/" target="_blank" rel="noopener">Instagram ↗</a></div>
       <button type="button" class="primary">Explore 8-Ball IQ</button>
     </div>`;
-  document.body.append(modal);
+  const landing = location.pathname === '/join' && document.querySelector?.('main > #join.card');
+  if (landing) {
+    modal.querySelector('.close').remove();
+    modal.querySelector('img').remove();
+    modal.querySelector('[name=last]').closest('label').remove();
+    modal.querySelector('[name=first]').placeholder='First name';
+    const level=modal.querySelector('[name=level]');
+    level.required=false;
+    level.before(Object.assign(document.createElement('em'),{textContent:' (optional)'}));
+    modal.querySelector('.entry p').textContent='Get training previews and an email when 8-Ball IQ opens to players.';
+    modal.querySelector('.note').outerHTML='<small>Free plan available at launch. No card needed. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></small>';
+    landing.append(modal);
+  } else document.body.append(modal);
   const find = selector => modal.querySelector(selector);
   const form = find('form'), title = find('h2'), button = find('[type=submit]');
   const error = find('[role=alert]');
@@ -309,7 +321,8 @@
   const direct = location.pathname === '/join';
   const show = () => { if (!modal.open) { modal.showModal(); if (!find('.entry').hidden) window.dispatchEvent(new Event('launch-list-open')); } title.focus(); suggestCountry(); };
   const close = () => modal.close();
-  find('.close').onclick = find('.success button').onclick = close;
+  if (landing) find('.success button').onclick=()=>location.assign('/');
+  else find('.close').onclick = find('.success button').onclick = close;
   modal.addEventListener('close', () => {
     window.dispatchEvent(new Event('launch-list-close'));
     if (location.pathname === '/join') history.replaceState(null,'','/');
@@ -339,6 +352,7 @@
     const timer = setTimeout(()=>controller.abort(),25000);
     try {
       const data = Object.fromEntries(new FormData(form));
+      if (landing) data.formVariant='ad-landing';
       if (window.launchAttribution) data.meta = window.launchAttribution();
       if (window.launchFormToken) data.funnel = window.launchFormToken();
       const res = await fetch(form.action,{method:'POST',headers:{'Content-Type':'application/json'},
@@ -352,6 +366,7 @@
       find('.entry').hidden=true;
       find('.success').hidden=false;
       title.textContent=data.first ? 'You’re on the list, '+data.first.trim()+'!' : 'You’re on the list!';
+      if (landing) landing.scrollIntoView({block:'start'});
       if (modal.open) title.focus();
       window.dispatchEvent(new Event('launch-list-confirmed'));
       if (response.created === true) window.dispatchEvent(new Event('launch-list-new'));
@@ -364,5 +379,9 @@
     }
   });
   window.dispatchEvent(new Event('launch-list-ready'));
-  if(direct) show();
+  if (landing) {
+    modal.show();
+    window.dispatchEvent(new Event('launch-list-open'));
+    suggestCountry();
+  } else if(direct) show();
 })();
